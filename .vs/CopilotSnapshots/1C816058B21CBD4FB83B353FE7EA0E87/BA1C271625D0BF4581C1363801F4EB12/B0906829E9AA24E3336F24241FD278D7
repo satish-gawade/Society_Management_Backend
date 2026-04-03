@@ -1,0 +1,179 @@
+﻿using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Society_Management.Data;
+using Society_Management.Models.Configuration;
+using Society_Management.Models.Entities;
+using Society_Management.Models.Enums;
+
+namespace Society_Management.Services;
+
+public interface IOtpService
+{
+    Task<bool> SendOtpAsync(string mobile, Guid? societyId);
+    Task<bool> VerifyOtpAsync(string mobile, Guid? societyId, string otp);
+    Task<bool> IsOtpValidAsync(string mobile, Guid? societyId);
+}
+
+public class OtpService : IOtpService
+{
+    private readonly SocietyManagementDbContext _context;
+    private readonly OtpSettings _otpSettings;
+    private readonly ILogger<OtpService> _logger;
+
+    public OtpService(
+        SocietyManagementDbContext context,
+        IOptions<OtpSettings> otpSettings,
+        ILogger<OtpService> logger)
+    {
+        _context = context;
+        _otpSettings = otpSettings.Value;
+        _logger = logger;
+    }
+
+    public async Task<bool> SendOtpAsync(string mobile, Guid? societyId)
+    {
+        try
+        {
+            // Check if there's an active OTP request within cooldown period
+            var recentRequest = await _context.OtpRequests
+                .Where(o => o.Mobile == mobile && o.SocietyId == societyId)
+                .Where(o => o.CreatedAt > DateTime.UtcNow.AddMinutes(-_otpSettings.CooldownMinutes))
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefaultAsync();
+
+            if (recentRequest != null && recentRequest.AttemptsRemaining <= 0)
+            {
+                _logger.LogWarning("OTP send blocked due to too many attempts for mobile: {Mobile}", mobile);
+                return false;
+            }
+
+            // Generate new OTP
+            var otp = GenerateOtp();
+            var (hash, salt) = HashOtp(otp);
+
+            // Create OTP request
+            var otpRequest = new OtpRequest
+            {
+                RequestId = Guid.NewGuid(),
+                Mobile = mobile,
+                SocietyId = societyId,
+                OtpHash = hash,
+                Salt = salt,
+                ExpiresAt = DateTime.UtcNow.AddMinutes(_otpSettings.ExpiryMinutes),
+                AttemptsRemaining = _otpSettings.MaxAttempts,
+                Status = (byte)OtpStatus.Active,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.OtpRequests.Add(otpRequest);
+            await _context.SaveChangesAsync();
+
+            // TODO: Integrate with SMS service to send OTP
+            _logger.LogInformation("OTP generated for mobile: {Mobile}, OTP: {Otp} (DEV MODE)", mobile, otp);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending OTP for mobile: {Mobile}", mobile);
+            return false;
+        }
+    }
+
+    public async Task<bool> VerifyOtpAsync(string mobile, Guid? societyId, string otp)
+    {
+        try
+        {
+            var otpRequest = await _context.OtpRequests
+                .Where(o => o.Mobile == mobile && o.SocietyId == societyId)
+                .Where(o => o.Status == (byte)OtpStatus.Active)
+                .Where(o => o.ExpiresAt > DateTime.UtcNow)
+                .OrderByDescending(o => o.CreatedAt)
+                .FirstOrDefaultAsync();
+
+            if (otpRequest == null)
+            {
+                _logger.LogWarning("No active OTP found for mobile: {Mobile}", mobile);
+                return false;
+            }
+
+            if (otpRequest.AttemptsRemaining <= 0)
+            {
+                _logger.LogWarning("No attempts remaining for OTP verification, mobile: {Mobile}", mobile);
+                return false;
+            }
+
+            // Verify OTP
+            var isValid = VerifyOtpHash(otp, otpRequest.OtpHash!, otpRequest.Salt!);
+            
+            otpRequest.AttemptsRemaining--;
+
+            if (isValid)
+            {
+                otpRequest.Status = (byte)OtpStatus.Used;
+                _logger.LogInformation("OTP verified successfully for mobile: {Mobile}", mobile);
+            }
+            else
+            {
+                _logger.LogWarning("Invalid OTP attempt for mobile: {Mobile}, attempts remaining: {Attempts}", 
+                    mobile, otpRequest.AttemptsRemaining);
+            }
+
+            await _context.SaveChangesAsync();
+            return isValid;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error verifying OTP for mobile: {Mobile}", mobile);
+            return false;
+        }
+    }
+
+    public async Task<bool> IsOtpValidAsync(string mobile, Guid? societyId)
+    {
+        var otpRequest = await _context.OtpRequests
+            .Where(o => o.Mobile == mobile && o.SocietyId == societyId)
+            .Where(o => o.Status == (byte)OtpStatus.Active)
+            .Where(o => o.ExpiresAt > DateTime.UtcNow)
+            .Where(o => o.AttemptsRemaining > 0)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        return otpRequest != null;
+    }
+
+    private static string GenerateOtp()
+    {
+        var random = new Random();
+        return random.Next(100000, 999999).ToString();
+    }
+
+    private static (byte[] hash, byte[] salt) HashOtp(string otp)
+    {
+        var salt = new byte[16];
+        RandomNumberGenerator.Fill(salt);
+        
+        var hash = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(otp),
+            salt,
+            10000,
+            HashAlgorithmName.SHA256,
+            32);
+
+        return (hash, salt);
+    }
+
+    private static bool VerifyOtpHash(string otp, byte[] hash, byte[] salt)
+    {
+        var testHash = Rfc2898DeriveBytes.Pbkdf2(
+            Encoding.UTF8.GetBytes(otp),
+            salt,
+            10000,
+            HashAlgorithmName.SHA256,
+            32);
+
+        return CryptographicOperations.FixedTimeEquals(testHash, hash);
+    }
+}

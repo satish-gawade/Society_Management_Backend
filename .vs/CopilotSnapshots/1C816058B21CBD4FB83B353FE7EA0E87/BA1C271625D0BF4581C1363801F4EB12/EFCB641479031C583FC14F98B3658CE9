@@ -1,0 +1,41 @@
+﻿namespace Society_Management.Models.DTOs.Auth;
+
+public class LoginRequestDto
+{
+    public string Mobile { get; set; } = string.Empty;
+    public Guid? SocietyId { get; set; }
+    public string? Otp { get; set; }
+}
+
+public class SendOtpRequestDto
+{
+    public string Mobile { get; set; } = string.Empty;
+    public Guid? SocietyId { get; set; }
+}
+
+public class VerifyOtpRequestDto
+{
+    public string Mobile { get; set; } = string.Empty;
+    public Guid? SocietyId { get; set; }
+    public string Otp { get; set; } = string.Empty;
+}
+
+public class AuthResponseDto
+{
+    public bool Success { get; set; }
+    public string? Token { get; set; }
+    public string? RefreshToken { get; set; }
+    public UserInfoDto? User { get; set; }
+    public string? Message { get; set; }
+}
+
+public class UserInfoDto
+{
+    public Guid UserId { get; set; }
+    public string? FullName { get; set; }
+    public string? Mobile { get; set; }
+    public string? Email { get; set; }
+    public Guid? SocietyId { get; set; }
+    public string? SocietyName { get; set; }
+    public List<string> Roles { get; set; } = new List<string>();
+}

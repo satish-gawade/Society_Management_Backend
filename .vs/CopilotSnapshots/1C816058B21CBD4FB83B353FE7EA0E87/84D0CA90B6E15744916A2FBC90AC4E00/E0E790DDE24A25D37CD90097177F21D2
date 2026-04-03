@@ -1,0 +1,536 @@
+﻿# Offline Sync API Documentation
+
+## Overview
+
+The Offline Sync API enables security personnel mobile apps to operate offline and synchronize batched operations (visitor logs, deliveries, complaints, media) when connectivity is restored. The API maps temporary client IDs to server IDs and returns an acknowledgment map.
+
+## Key Features
+
+- **Batch Operation Processing**: Process up to 100 operations per request
+- **Media Upload Support**: Upload photos/signatures as base64 in the same request
+- **ID Mapping**: Map client temporary IDs to server-generated IDs
+- **Duplicate Detection**: Skip already-processed operations using payload hashing
+- **Conflict Resolution**: Detect and resolve sync conflicts
+- **Delta Sync**: Request only server changes since last sync
+- **Device Registration**: Track and manage sync-enabled devices
+
+## Configuration
+
+No additional configuration required. Uses existing blob storage settings for media uploads.
+
+## API Endpoints
+
+### Process Sync Batch
+
+**POST /api/Sync**
+
+Process batched offline operations and return ID mappings.
+
+**Request:**
+```json
+{
+  "deviceId": "unique-device-identifier",
+  "deviceType": "Android",
+  "appVersion": "1.0.0",
+  "lastSyncTimestamp": "2024-01-15T08:00:00Z",
+  "societyId": "guid",
+  "operations": [
+    {
+      "tempId": "local-001",
+      "entityType": "Visitor",
+      "operationType": "Create",
+      "sequenceNumber": 1,
+      "clientTimestamp": "2024-01-15T10:30:00Z",
+      "data": {
+        "unitId": "guid",
+        "name": "John Doe",
+        "mobile": "9876543210",
+        "purpose": "Guest",
+        "hasVehicle": true,
+        "vehicleNumber": "MH01AB1234",
+        "entryTime": "2024-01-15T10:30:00Z",
+        "entryGate": "Main Gate",
+        "photoTempId": "media-001"
+      },
+      "mediaTempIds": ["media-001"]
+    },
+    {
+      "tempId": "local-002",
+      "entityType": "VisitorCheckout",
+      "operationType": "Update",
+      "sequenceNumber": 2,
+      "clientTimestamp": "2024-01-15T11:45:00Z",
+      "serverId": "visitor-guid",
+      "data": {
+        "visitorId": "visitor-guid",
+        "exitTime": "2024-01-15T11:45:00Z",
+        "exitGate": "Main Gate"
+      }
+    },
+    {
+      "tempId": "local-003",
+      "entityType": "Delivery",
+      "operationType": "Create",
+      "sequenceNumber": 3,
+      "clientTimestamp": "2024-01-15T12:00:00Z",
+      "data": {
+        "unitId": "guid",
+        "courierCompany": "FedEx",
+        "courierPersonName": "Mike",
+        "awbNumber": "FDX123456",
+        "deliveryType": "Parcel",
+        "packageCount": 2,
+        "entryTime": "2024-01-15T12:00:00Z",
+        "packagePhotoTempId": "media-002"
+      }
+    }
+  ],
+  "mediaUploads": [
+    {
+      "tempMediaId": "media-001",
+      "operationTempId": "local-001",
+      "mediaType": "Photo",
+      "fieldName": "PhotoUrl",
+      "fileName": "visitor_photo.jpg",
+      "contentType": "image/jpeg",
+      "base64Content": "/9j/4AAQSkZJRg..."
+    },
+    {
+      "tempMediaId": "media-002",
+      "operationTempId": "local-003",
+      "mediaType": "Photo",
+      "fieldName": "PackagePhotoUrl",
+      "fileName": "package_photo.jpg",
+      "contentType": "image/jpeg",
+      "base64Content": "/9j/4AAQSkZJRg..."
+    }
+  ],
+  "requestServerChanges": true,
+  "requestedEntityTypes": ["Visitor", "Delivery"]
+}
+```
+
+**Response (200 OK):**
+```json
+{
+  "sessionId": "guid",
+  "status": "Completed",
+  "serverTimestamp": "2024-01-15T12:05:00Z",
+  "totalOperations": 3,
+  "successCount": 3,
+  "failedCount": 0,
+  "skippedCount": 0,
+  "conflictCount": 0,
+  "processingDurationMs": 450,
+  "idMappings": {
+    "local-001": {
+      "tempId": "local-001",
+      "serverId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "entityType": "Visitor",
+      "status": "Success"
+    },
+    "local-002": {
+      "tempId": "local-002",
+      "serverId": "visitor-guid",
+      "entityType": "VisitorCheckout",
+      "status": "Success"
+    },
+    "local-003": {
+      "tempId": "local-003",
+      "serverId": "7a85f64-5717-4562-b3fc-2c963f66afa7",
+      "entityType": "Delivery",
+      "status": "Success"
+    }
+  },
+  "mediaMappings": {
+    "media-001": {
+      "tempMediaId": "media-001",
+      "serverUrl": "https://storage.blob.core.windows.net/sync-media/guid/media-001.jpg",
+      "status": "Success"
+    },
+    "media-002": {
+      "tempMediaId": "media-002",
+      "serverUrl": "https://storage.blob.core.windows.net/sync-media/guid/media-002.jpg",
+      "status": "Success"
+    }
+  },
+  "operationResults": [
+    {
+      "tempId": "local-001",
+      "serverId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+      "entityType": "Visitor",
+      "operationType": "Create",
+      "status": "Success",
+      "processingDurationMs": 120
+    },
+    {
+      "tempId": "local-002",
+      "serverId": "visitor-guid",
+      "entityType": "VisitorCheckout",
+      "operationType": "Update",
+      "status": "Success",
+      "processingDurationMs": 80
+    },
+    {
+      "tempId": "local-003",
+      "serverId": "7a85f64-5717-4562-b3fc-2c963f66afa7",
+      "entityType": "Delivery",
+      "operationType": "Create",
+      "status": "Success",
+      "processingDurationMs": 150
+    }
+  ],
+  "serverChanges": {
+    "sinceTimestamp": "2024-01-15T08:00:00Z",
+    "untilTimestamp": "2024-01-15T12:05:00Z",
+    "totalChanges": 5,
+    "changes": [
+      {
+        "entityId": "guid",
+        "entityType": "Visitor",
+        "changeType": "Created",
+        "changedAt": "2024-01-15T09:00:00Z",
+        "data": { "...": "..." }
+      }
+    ],
+    "hasMore": false
+  }
+}
+```
+
+### Register Device
+
+**POST /api/Sync/device/register**
+
+Register a device for offline sync.
+
+**Request:**
+```json
+{
+  "deviceIdentifier": "unique-device-uuid",
+  "deviceType": "Android",
+  "deviceName": "Samsung Galaxy S21",
+  "osVersion": "Android 13",
+  "appVersion": "1.0.0",
+  "pushToken": "fcm-token-here",
+  "societyId": "guid"
+}
+```
+
+**Response:**
+```json
+{
+  "deviceId": "guid",
+  "deviceIdentifier": "unique-device-uuid",
+  "isNewDevice": true,
+  "lastSyncAt": null,
+  "message": "Device registered successfully"
+}
+```
+
+### Get Sync Status
+
+**GET /api/Sync/status?deviceIdentifier={deviceId}**
+
+Check sync status for a device.
+
+**Response:**
+```json
+{
+  "deviceId": "guid",
+  "lastSyncAt": "2024-01-15T08:00:00Z",
+  "pendingServerChanges": 15,
+  "requiresFullSync": false,
+  "serverTime": "2024-01-15T12:00:00Z",
+  "supportedEntityTypes": ["Visitor", "Delivery", "Complaint", "VisitorCheckout", "DeliveryStatus"],
+  "minAppVersion": "1.0.0",
+  "appUpdateRequired": false
+}
+```
+
+### Get Server Changes (Delta Sync)
+
+**GET /api/Sync/changes?societyId={guid}&sinceTimestamp={datetime}&maxResults=100**
+
+Get server changes since last sync for delta synchronization.
+
+**Response:**
+```json
+{
+  "sinceTimestamp": "2024-01-15T08:00:00Z",
+  "untilTimestamp": "2024-01-15T12:00:00Z",
+  "totalChanges": 25,
+  "changes": [
+    {
+      "entityId": "guid",
+      "entityType": "Visitor",
+      "changeType": "Updated",
+      "changedAt": "2024-01-15T10:00:00Z",
+      "data": {
+        "visitorId": "guid",
+        "status": "CheckedOut",
+        "exitTime": "2024-01-15T09:45:00Z"
+      }
+    }
+  ],
+  "hasMore": false,
+  "continuationToken": null
+}
+```
+
+### Update Push Token
+
+**PATCH /api/Sync/device/{deviceId}/push-token**
+
+Update device push notification token.
+
+**Request Body:**
+```
+"new-fcm-token-string"
+```
+
+**Response:**
+```json
+{
+  "message": "Push token updated"
+}
+```
+
+### Get Unresolved Conflicts
+
+**GET /api/Sync/conflicts**
+
+Get conflicts requiring manual resolution.
+
+**Response:**
+```json
+[
+  {
+    "conflictId": "guid",
+    "tempId": "local-005",
+    "serverId": "visitor-guid",
+    "entityType": "Visitor",
+    "conflictType": "ModifiedOnServer",
+    "description": "The record was modified by another user",
+    "clientData": { "name": "John" },
+    "serverData": { "name": "Johnny" },
+    "suggestedResolutions": ["ClientWins", "ServerWins", "Merged"]
+  }
+]
+```
+
+### Resolve Conflict
+
+**POST /api/Sync/conflicts/resolve**
+
+Resolve a sync conflict.
+
+**Request:**
+```json
+{
+  "conflictId": "guid",
+  "resolution": "ServerWins",
+  "mergedData": null
+}
+```
+
+**Response:**
+```json
+{
+  "conflictId": "guid",
+  "status": "Resolved",
+  "entityId": "visitor-guid"
+}
+```
+
+### Get Sync Sessions (Admin)
+
+**GET /api/Sync/sessions?societyId={guid}&status=Completed&page=1&pageSize=20**
+
+Get sync session history (admin only).
+
+**Response:**
+```json
+{
+  "sessions": [
+    {
+      "sessionId": "guid",
+      "deviceId": "guid",
+      "deviceType": "Android",
+      "appVersion": "1.0.0",
+      "userId": "guid",
+      "userName": "Security Guard 1",
+      "status": "Completed",
+      "totalOperations": 15,
+      "successfulOperations": 15,
+      "failedOperations": 0,
+      "dataSizeBytes": 125000,
+      "dataSizeFormatted": "122.07 KB",
+      "processingDurationMs": 850,
+      "createdAt": "2024-01-15T10:00:00Z",
+      "processingCompletedAt": "2024-01-15T10:00:01Z"
+    }
+  ],
+  "totalCount": 150,
+  "page": 1,
+  "pageSize": 20,
+  "totalPages": 8,
+  "statistics": {
+    "totalSessions": 150,
+    "totalOperations": 2500,
+    "successfulOperations": 2480,
+    "failedOperations": 20,
+    "successRate": 99.2,
+    "totalDataBytes": 15000000,
+    "activeDevices": 5,
+    "unresolvedConflicts": 2
+  }
+}
+```
+
+### Health Check
+
+**GET /api/Sync/health**
+
+Check sync service health (no auth required).
+
+**Response:**
+```json
+{
+  "status": "healthy",
+  "serverTime": "2024-01-15T12:00:00Z",
+  "supportedEntityTypes": ["Visitor", "VisitorCheckout", "Delivery", "DeliveryStatus", "Complaint"],
+  "maxBatchSize": 100,
+  "maxMediaSizeMB": 50,
+  "apiVersion": "1.0"
+}
+```
+
+## Supported Entity Types
+
+| Entity Type | Operation Types | Description |
+|------------|-----------------|-------------|
+| Visitor | Create | Log visitor entry |
+| VisitorCheckout | Update | Record visitor exit |
+| Delivery | Create | Log delivery/parcel entry |
+| DeliveryStatus | Update | Update delivery status (collected, rejected, etc.) |
+| Complaint | Create | Report facility issues |
+
+## Operation Statuses
+
+| Status | Description |
+|--------|-------------|
+| Success | Operation processed successfully |
+| Failed | Operation failed (check errorMessage) |
+| Skipped | Duplicate operation (already processed) |
+| Conflict | Conflict detected (needs resolution) |
+
+## Conflict Types
+
+| Type | Description |
+|------|-------------|
+| VersionMismatch | Record was modified since last sync |
+| AlreadyExists | Record with same identifier exists |
+| DeletedOnServer | Record was deleted on server |
+| ModifiedOnServer | Record modified by another user |
+
+## Error Codes
+
+| Code | Description |
+|------|-------------|
+| DUPLICATE | Operation already processed |
+| PROCESSING_ERROR | General processing error |
+| ENTITY_NOT_FOUND | Referenced entity not found |
+| VALIDATION_ERROR | Data validation failed |
+| MEDIA_UPLOAD_FAILED | Media upload failed |
+
+## Best Practices
+
+### Client Implementation
+
+1. **Assign Unique Temp IDs**: Use UUIDs for temporary IDs to avoid collisions
+2. **Order Operations**: Set correct sequence numbers for dependent operations
+3. **Batch Efficiently**: Group related operations in single batches
+4. **Handle Failures**: Retry failed operations with exponential backoff
+5. **Store Mappings**: Persist ID mappings locally for future updates
+
+### Media Handling
+
+1. **Compress Images**: Compress before base64 encoding
+2. **Limit Size**: Keep individual media under 5MB
+3. **Reference Correctly**: Link media temp IDs to operations
+4. **Verify Upload**: Check media mapping status in response
+
+### Conflict Resolution
+
+1. **Review Conflicts**: Show conflicts to user for review
+2. **Auto-resolve**: For non-critical data, auto-resolve with ServerWins
+3. **Merge Data**: For complex conflicts, merge field-by-field
+
+### Delta Sync
+
+1. **Track Timestamp**: Store server timestamp for next sync
+2. **Limit Results**: Use maxResults to paginate large changesets
+3. **Handle hasMore**: Continue fetching if hasMore is true
+
+## Offline Flow
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     OFFLINE MODE                             │
+├─────────────────────────────────────────────────────────────┤
+│  1. Security app captures visitor/delivery data              │
+│  2. Assigns temporary IDs (temp-001, temp-002, etc.)         │
+│  3. Captures photos with temp media IDs                      │
+│  4. Stores operations in local SQLite database               │
+│  5. Queues operations with sequence numbers                  │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                   CONNECTIVITY RESTORED                      │
+├─────────────────────────────────────────────────────────────┤
+│  1. Check sync status: GET /api/Sync/status                  │
+│  2. Batch operations from queue                              │
+│  3. Include media as base64 in request                       │
+│  4. POST /api/Sync with batch                                │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    PROCESS RESPONSE                          │
+├─────────────────────────────────────────────────────────────┤
+│  1. Update local records with server IDs                     │
+│  2. Replace temp media URLs with server URLs                 │
+│  3. Mark synced operations as complete                       │
+│  4. Handle conflicts if any                                  │
+│  5. Store server timestamp for next sync                     │
+│  6. Request server changes for local updates                 │
+└─────────────────────────────────────────────────────────────┘
+```
+
+## Authorization
+
+| Endpoint | Required Policy |
+|----------|-----------------|
+| POST /api/Sync | SecurityPersonnel |
+| POST /api/Sync/device/register | SecurityPersonnel |
+| GET /api/Sync/status | SecurityPersonnel |
+| GET /api/Sync/changes | SecurityPersonnel |
+| PATCH /api/Sync/device/{id}/push-token | SecurityPersonnel |
+| GET /api/Sync/conflicts | SecurityPersonnel |
+| POST /api/Sync/conflicts/resolve | SecurityPersonnel |
+| GET /api/Sync/sessions | AdminRoles |
+| GET /api/Sync/sessions/{id} | AdminRoles |
+| GET /api/Sync/health | Anonymous |
+
+## Limits
+
+| Limit | Value |
+|-------|-------|
+| Max operations per batch | 100 |
+| Max request size | 50 MB |
+| Max media size per file | 10 MB |
+| Max server changes per request | 500 |
+| Duplicate detection window | 24 hours |
+| Full sync required after | 7 days |

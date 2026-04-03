@@ -1,0 +1,1040 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Society_Management.Models.DTOs.Sync;
+
+#region Sync Request DTOs
+
+/// <summary>
+/// Main sync request containing batched operations
+/// </summary>
+public class SyncBatchRequest
+{
+    /// <summary>
+    /// Unique device identifier
+    /// </summary>
+    [Required]
+    [MaxLength(200)]
+    public string DeviceId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Device type: Android, iOS, Web
+    /// </summary>
+    [Required]
+    [MaxLength(30)]
+    public string DeviceType { get; set; } = "Android";
+
+    /// <summary>
+    /// App version for compatibility
+    /// </summary>
+    [MaxLength(20)]
+    public string? AppVersion { get; set; }
+
+    /// <summary>
+    /// Last successful sync timestamp (for delta sync)
+    /// </summary>
+    public DateTime? LastSyncTimestamp { get; set; }
+
+    /// <summary>
+    /// Society context (required for security personnel)
+    /// </summary>
+    public Guid? SocietyId { get; set; }
+
+    /// <summary>
+    /// Batched operations to process
+    /// </summary>
+    [Required]
+    public List<SyncOperation> Operations { get; set; } = [];
+
+    /// <summary>
+    /// Media files to upload (base64 encoded)
+    /// </summary>
+    public List<SyncMediaUpload>? MediaUploads { get; set; }
+
+    /// <summary>
+    /// Request changes from server since last sync
+    /// </summary>
+    public bool RequestServerChanges { get; set; } = false;
+
+    /// <summary>
+    /// Entity types to receive changes for
+    /// </summary>
+    public List<string>? RequestedEntityTypes { get; set; }
+}
+
+/// <summary>
+/// Individual sync operation
+/// </summary>
+public class SyncOperation
+{
+    /// <summary>
+    /// Temporary ID assigned by client
+    /// </summary>
+    [Required]
+    [MaxLength(100)]
+    public string TempId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Entity type: Visitor, Delivery, Complaint, VisitorCheckout, DeliveryStatus
+    /// </summary>
+    [Required]
+    [MaxLength(50)]
+    public string EntityType { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Operation type: Create, Update, Delete
+    /// </summary>
+    [Required]
+    [MaxLength(20)]
+    public string OperationType { get; set; } = "Create";
+
+    /// <summary>
+    /// Sequence number for ordering (client-side)
+    /// </summary>
+    public int SequenceNumber { get; set; }
+
+    /// <summary>
+    /// Timestamp when operation was performed offline
+    /// </summary>
+    [Required]
+    public DateTime ClientTimestamp { get; set; }
+
+    /// <summary>
+    /// Server ID (for Update/Delete operations)
+    /// </summary>
+    public Guid? ServerId { get; set; }
+
+    /// <summary>
+    /// The entity data
+    /// </summary>
+    [Required]
+    public object Data { get; set; } = new();
+
+    /// <summary>
+    /// Related media temp IDs
+    /// </summary>
+    public List<string>? MediaTempIds { get; set; }
+}
+
+/// <summary>
+/// Media upload in sync batch
+/// </summary>
+public class SyncMediaUpload
+{
+    /// <summary>
+    /// Temporary media ID
+    /// </summary>
+    [Required]
+    [MaxLength(100)]
+    public string TempMediaId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Associated operation temp ID
+    /// </summary>
+    [Required]
+    [MaxLength(100)]
+    public string OperationTempId { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Media type: Photo, Document, Signature
+    /// </summary>
+    [Required]
+    [MaxLength(30)]
+    public string MediaType { get; set; } = "Photo";
+
+    /// <summary>
+    /// Field name this media belongs to (e.g., PhotoUrl, SignatureUrl)
+    /// </summary>
+    [MaxLength(50)]
+    public string? FieldName { get; set; }
+
+    /// <summary>
+    /// Original filename
+    /// </summary>
+    [MaxLength(255)]
+    public string? FileName { get; set; }
+
+    /// <summary>
+    /// Content type (MIME)
+    /// </summary>
+    [MaxLength(100)]
+    public string? ContentType { get; set; }
+
+    /// <summary>
+    /// Base64 encoded file content
+    /// </summary>
+    [Required]
+    public string Base64Content { get; set; } = string.Empty;
+}
+
+#endregion
+
+#region Sync Response DTOs
+
+/// <summary>
+/// Sync batch response with ID mappings
+/// </summary>
+public class SyncBatchResponse
+{
+    /// <summary>
+    /// Sync session ID for tracking
+    /// </summary>
+    public Guid SessionId { get; set; }
+
+    /// <summary>
+    /// Overall sync status
+    /// </summary>
+    public string Status { get; set; } = "Completed";
+
+    /// <summary>
+    /// Server timestamp for next delta sync
+    /// </summary>
+    public DateTime ServerTimestamp { get; set; }
+
+    /// <summary>
+    /// Total operations processed
+    /// </summary>
+    public int TotalOperations { get; set; }
+
+    /// <summary>
+    /// Successful operations
+    /// </summary>
+    public int SuccessCount { get; set; }
+
+    /// <summary>
+    /// Failed operations
+    /// </summary>
+    public int FailedCount { get; set; }
+
+    /// <summary>
+    /// Skipped (duplicate) operations
+    /// </summary>
+    public int SkippedCount { get; set; }
+
+    /// <summary>
+    /// Conflict count
+    /// </summary>
+    public int ConflictCount { get; set; }
+
+    /// <summary>
+    /// Processing duration in milliseconds
+    /// </summary>
+    public long ProcessingDurationMs { get; set; }
+
+    /// <summary>
+    /// ID mapping: TempId -> ServerId
+    /// </summary>
+    public Dictionary<string, SyncIdMapping> IdMappings { get; set; } = [];
+
+    /// <summary>
+    /// Media URL mappings: TempMediaId -> ServerUrl
+    /// </summary>
+    public Dictionary<string, SyncMediaMapping> MediaMappings { get; set; } = [];
+
+    /// <summary>
+    /// Individual operation results
+    /// </summary>
+    public List<SyncOperationResult> OperationResults { get; set; } = [];
+
+    /// <summary>
+    /// Conflicts that need resolution
+    /// </summary>
+    public List<SyncConflictInfo>? Conflicts { get; set; }
+
+    /// <summary>
+    /// Server changes since last sync (if requested)
+    /// </summary>
+    public SyncServerChanges? ServerChanges { get; set; }
+
+    /// <summary>
+    /// Error message if sync failed
+    /// </summary>
+    public string? ErrorMessage { get; set; }
+}
+
+/// <summary>
+/// ID mapping result
+/// </summary>
+public class SyncIdMapping
+{
+    public string TempId { get; set; } = string.Empty;
+    public Guid ServerId { get; set; }
+    public string EntityType { get; set; } = string.Empty;
+    public string Status { get; set; } = "Success";
+}
+
+/// <summary>
+/// Media mapping result
+/// </summary>
+public class SyncMediaMapping
+{
+    public string TempMediaId { get; set; } = string.Empty;
+    public string? ServerUrl { get; set; }
+    public string Status { get; set; } = "Success";
+    public string? ErrorMessage { get; set; }
+}
+
+/// <summary>
+/// Individual operation result
+/// </summary>
+public class SyncOperationResult
+{
+    public string TempId { get; set; } = string.Empty;
+    public Guid? ServerId { get; set; }
+    public string EntityType { get; set; } = string.Empty;
+    public string OperationType { get; set; } = string.Empty;
+    public string Status { get; set; } = "Success";
+    public string? ErrorCode { get; set; }
+    public string? ErrorMessage { get; set; }
+    public int ProcessingDurationMs { get; set; }
+}
+
+/// <summary>
+/// Conflict information for client resolution
+/// </summary>
+public class SyncConflictInfo
+{
+    public Guid ConflictId { get; set; }
+    public string TempId { get; set; } = string.Empty;
+    public Guid? ServerId { get; set; }
+    public string EntityType { get; set; } = string.Empty;
+    public string ConflictType { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public object? ClientData { get; set; }
+    public object? ServerData { get; set; }
+    public List<string> SuggestedResolutions { get; set; } = [];
+}
+
+/// <summary>
+/// Server changes for delta sync
+/// </summary>
+public class SyncServerChanges
+{
+    public DateTime SinceTimestamp { get; set; }
+    public DateTime UntilTimestamp { get; set; }
+    public int TotalChanges { get; set; }
+    public List<SyncEntityChange> Changes { get; set; } = [];
+    public bool HasMore { get; set; } = false;
+    public string? ContinuationToken { get; set; }
+}
+
+/// <summary>
+/// Individual server entity change
+/// </summary>
+public class SyncEntityChange
+{
+    public Guid EntityId { get; set; }
+    public string EntityType { get; set; } = string.Empty;
+    public string ChangeType { get; set; } = string.Empty; // Created, Updated, Deleted
+    public DateTime ChangedAt { get; set; }
+    public object? Data { get; set; }
+}
+
+#endregion
+
+#region Entity-Specific Sync DTOs
+
+/// <summary>
+/// Visitor entry for offline sync
+/// </summary>
+public class SyncVisitorEntry
+{
+    public Guid? UnitId { get; set; }
+
+    [Required]
+    [MaxLength(150)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(30)]
+    public string Mobile { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string Purpose { get; set; } = "Guest";
+
+    [MaxLength(500)]
+    public string? PurposeDetails { get; set; }
+
+    [MaxLength(200)]
+    public string? CompanyName { get; set; }
+
+    public int NumberOfVisitors { get; set; } = 1;
+
+    public bool HasVehicle { get; set; } = false;
+
+    [MaxLength(30)]
+    public string? VehicleType { get; set; }
+
+    [MaxLength(30)]
+    public string? VehicleNumber { get; set; }
+
+    public bool CarryingItems { get; set; } = false;
+
+    [MaxLength(500)]
+    public string? ItemsDescription { get; set; }
+
+    [MaxLength(30)]
+    public string? IdProofType { get; set; }
+
+    [MaxLength(50)]
+    public string? IdProofNumber { get; set; }
+
+    public DateTime EntryTime { get; set; }
+
+    [MaxLength(50)]
+    public string? EntryGate { get; set; }
+
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+
+    [MaxLength(500)]
+    public string? SecurityRemarks { get; set; }
+
+    /// <summary>
+    /// Temp ID for visitor photo
+    /// </summary>
+    public string? PhotoTempId { get; set; }
+}
+
+/// <summary>
+/// Visitor checkout for offline sync
+/// </summary>
+public class SyncVisitorCheckout
+{
+    [Required]
+    public Guid VisitorId { get; set; }
+
+    [Required]
+    public DateTime ExitTime { get; set; }
+
+    [MaxLength(50)]
+    public string? ExitGate { get; set; }
+
+    [MaxLength(500)]
+    public string? SecurityRemarks { get; set; }
+}
+
+/// <summary>
+/// Delivery entry for offline sync
+/// </summary>
+public class SyncDeliveryEntry
+{
+    [Required]
+    public Guid UnitId { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    public string CourierCompany { get; set; } = string.Empty;
+
+    [MaxLength(150)]
+    public string? CourierPersonName { get; set; }
+
+    [MaxLength(30)]
+    public string? CourierMobile { get; set; }
+
+    [MaxLength(100)]
+    public string? AwbNumber { get; set; }
+
+    [MaxLength(50)]
+    public string DeliveryType { get; set; } = "Parcel";
+
+    [MaxLength(500)]
+    public string? PackageDescription { get; set; }
+
+    public int PackageCount { get; set; } = 1;
+
+    [MaxLength(30)]
+    public string? PackageSize { get; set; }
+
+    public bool IsCod { get; set; } = false;
+
+    public decimal? CodAmount { get; set; }
+
+    [MaxLength(30)]
+    public string? VehicleType { get; set; }
+
+    [MaxLength(30)]
+    public string? VehicleNumber { get; set; }
+
+    public DateTime EntryTime { get; set; }
+
+    [MaxLength(50)]
+    public string? EntryGate { get; set; }
+
+    [MaxLength(1000)]
+    public string? Notes { get; set; }
+
+    /// <summary>
+    /// Temp ID for package photo
+    /// </summary>
+    public string? PackagePhotoTempId { get; set; }
+
+    /// <summary>
+    /// Temp ID for courier photo
+    /// </summary>
+    public string? CourierPhotoTempId { get; set; }
+}
+
+/// <summary>
+/// Delivery status update for offline sync
+/// </summary>
+public class SyncDeliveryStatusUpdate
+{
+    [Required]
+    public Guid DeliveryId { get; set; }
+
+    [Required]
+    [MaxLength(30)]
+    public string NewStatus { get; set; } = string.Empty;
+
+    public DateTime? ExitTime { get; set; }
+
+    [MaxLength(50)]
+    public string? ExitGate { get; set; }
+
+    [MaxLength(50)]
+    public string? CollectedBy { get; set; }
+
+    [MaxLength(150)]
+    public string? CollectorName { get; set; }
+
+    [MaxLength(30)]
+    public string? CollectorMobile { get; set; }
+
+    [MaxLength(500)]
+    public string? SecurityRemarks { get; set; }
+
+    /// <summary>
+    /// Temp ID for collection proof
+    /// </summary>
+    public string? CollectionProofTempId { get; set; }
+}
+
+/// <summary>
+/// Complaint entry for offline sync (security can raise facility issues)
+/// </summary>
+public class SyncComplaintEntry
+{
+    public Guid? CategoryId { get; set; }
+
+    public Guid? BuildingId { get; set; }
+
+    [MaxLength(500)]
+    public string? Location { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    public string Subject { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(4000)]
+    public string Description { get; set; } = string.Empty;
+
+    [MaxLength(20)]
+    public string Urgency { get; set; } = "Medium";
+
+    /// <summary>
+    /// Temp IDs for complaint photos
+    /// </summary>
+    public List<string>? PhotoTempIds { get; set; }
+}
+
+#endregion
+
+#region Device Registration DTOs
+
+/// <summary>
+/// Device registration request
+/// </summary>
+public class RegisterDeviceRequest
+{
+    [Required]
+    [MaxLength(200)]
+    public string DeviceIdentifier { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(30)]
+    public string DeviceType { get; set; } = "Android";
+
+    [MaxLength(100)]
+    public string? DeviceName { get; set; }
+
+    [MaxLength(50)]
+    public string? OsVersion { get; set; }
+
+    [MaxLength(20)]
+    public string? AppVersion { get; set; }
+
+    [MaxLength(500)]
+    public string? PushToken { get; set; }
+
+    public Guid? SocietyId { get; set; }
+}
+
+/// <summary>
+/// Device registration response
+/// </summary>
+public class RegisterDeviceResponse
+{
+    public Guid DeviceId { get; set; }
+    public string DeviceIdentifier { get; set; } = string.Empty;
+    public bool IsNewDevice { get; set; }
+    public DateTime? LastSyncAt { get; set; }
+    public string Message { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Sync status check response
+/// </summary>
+public class SyncStatusResponse
+{
+    public Guid DeviceId { get; set; }
+    public DateTime? LastSyncAt { get; set; }
+    public int PendingServerChanges { get; set; }
+    public bool RequiresFullSync { get; set; }
+    public string? RequiresFullSyncReason { get; set; }
+    public DateTime ServerTime { get; set; }
+    public List<string> SupportedEntityTypes { get; set; } = [];
+    public string MinAppVersion { get; set; } = string.Empty;
+    public bool AppUpdateRequired { get; set; } = false;
+}
+
+#endregion
+
+#region Conflict Resolution DTOs
+
+/// <summary>
+/// Conflict resolution request
+/// </summary>
+public class ResolveConflictRequest
+{
+    [Required]
+    public Guid ConflictId { get; set; }
+
+    /// <summary>
+    /// Resolution: ClientWins, ServerWins, Merged
+    /// </summary>
+    [Required]
+    [MaxLength(30)]
+    public string Resolution { get; set; } = "ServerWins";
+
+    /// <summary>
+    /// Merged data (if resolution is Merged)
+    /// </summary>
+    public object? MergedData { get; set; }
+}
+
+/// <summary>
+/// Conflict resolution response
+/// </summary>
+public class ResolveConflictResponse
+{
+    public Guid ConflictId { get; set; }
+    public string Status { get; set; } = "Resolved";
+    public Guid? EntityId { get; set; }
+    public string? ErrorMessage { get; set; }
+}
+
+#endregion
+
+#region Sync History DTOs
+
+/// <summary>
+/// Sync session query
+/// </summary>
+public class SyncSessionQuery
+{
+    public Guid? DeviceId { get; set; }
+    public Guid? UserId { get; set; }
+    public Guid? SocietyId { get; set; }
+    public string? Status { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+/// <summary>
+/// Sync session summary
+/// </summary>
+public class SyncSessionSummary
+{
+    public Guid SessionId { get; set; }
+    public Guid DeviceId { get; set; }
+    public string DeviceType { get; set; } = string.Empty;
+    public string? AppVersion { get; set; }
+    public Guid UserId { get; set; }
+    public string? UserName { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public int TotalOperations { get; set; }
+    public int SuccessfulOperations { get; set; }
+    public int FailedOperations { get; set; }
+    public long DataSizeBytes { get; set; }
+    public string DataSizeFormatted { get; set; } = string.Empty;
+    public long? ProcessingDurationMs { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? ProcessingCompletedAt { get; set; }
+}
+
+/// <summary>
+/// Sync sessions list response
+/// </summary>
+public class SyncSessionListResponse
+{
+    public List<SyncSessionSummary> Sessions { get; set; } = [];
+    public int TotalCount { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int TotalPages { get; set; }
+    public SyncStatistics Statistics { get; set; } = new();
+}
+
+/// <summary>
+/// Overall sync statistics
+/// </summary>
+public class SyncStatistics
+{
+    public int TotalSessions { get; set; }
+    public int TotalOperations { get; set; }
+    public int SuccessfulOperations { get; set; }
+    public int FailedOperations { get; set; }
+    public decimal SuccessRate { get; set; }
+    public long TotalDataBytes { get; set; }
+    public int ActiveDevices { get; set; }
+    public int UnresolvedConflicts { get; set; }
+}
+
+#endregion
+
+#region Enhanced Conflict Resolution DTOs
+
+/// <summary>
+/// Extended conflict information with detailed analysis
+/// </summary>
+public class ExtendedConflictInfo : SyncConflictInfo
+{
+    /// <summary>
+    /// Fields that are in conflict
+    /// </summary>
+    public List<ConflictFieldInfo> ConflictingFields { get; set; } = [];
+
+    /// <summary>
+    /// Recommended resolution strategy
+    /// </summary>
+    public string RecommendedStrategy { get; set; } = "FieldLevelMerge";
+
+    /// <summary>
+    /// Preview of merged result using recommended strategy
+    /// </summary>
+    public object? MergePreview { get; set; }
+
+    /// <summary>
+    /// When the conflict occurred
+    /// </summary>
+    public DateTime OccurredAt { get; set; }
+
+    /// <summary>
+    /// Session info where conflict occurred
+    /// </summary>
+    public ConflictSessionInfo? Session { get; set; }
+}
+
+/// <summary>
+/// Individual field conflict information
+/// </summary>
+public class ConflictFieldInfo
+{
+    public string FieldName { get; set; } = string.Empty;
+    public string? ClientValue { get; set; }
+    public string? ServerValue { get; set; }
+    public string FieldType { get; set; } = "string";
+    public string Authority { get; set; } = "None"; // Server, Client, None
+    public string SuggestedResolution { get; set; } = "ClientWins";
+}
+
+/// <summary>
+/// Session info for conflict context
+/// </summary>
+public class ConflictSessionInfo
+{
+    public Guid SessionId { get; set; }
+    public string DeviceType { get; set; } = string.Empty;
+    public string? AppVersion { get; set; }
+    public DateTime SyncedAt { get; set; }
+}
+
+/// <summary>
+/// Request to resolve conflict with specific strategy
+/// </summary>
+public class ResolveConflictWithStrategyRequest
+{
+    [Required]
+    public Guid ConflictId { get; set; }
+
+    /// <summary>
+    /// Resolution strategy: LastWriteWins, ClientWins, ServerWins, FieldLevelMerge, ManualReview
+    /// </summary>
+    [Required]
+    [MaxLength(30)]
+    public string Strategy { get; set; } = "FieldLevelMerge";
+
+    /// <summary>
+    /// Manually merged data (required if Strategy is ManualReview)
+    /// </summary>
+    public object? MergedData { get; set; }
+
+    /// <summary>
+    /// Per-field resolutions (for granular control)
+    /// </summary>
+    public List<FieldResolutionChoice>? FieldResolutions { get; set; }
+}
+
+/// <summary>
+/// Individual field resolution choice
+/// </summary>
+public class FieldResolutionChoice
+{
+    public string FieldName { get; set; } = string.Empty;
+    /// <summary>
+    /// UseClient, UseServer, CustomValue
+    /// </summary>
+    public string Choice { get; set; } = "UseClient";
+    public object? CustomValue { get; set; }
+}
+
+/// <summary>
+/// Batch conflict resolution request
+/// </summary>
+public class BatchResolveConflictsRequest
+{
+    [Required]
+    public List<ConflictResolutionItem> Resolutions { get; set; } = [];
+
+    /// <summary>
+    /// Apply same strategy to all conflicts
+    /// </summary>
+    public bool ApplyUniformStrategy { get; set; }
+
+    /// <summary>
+    /// Strategy to apply if ApplyUniformStrategy is true
+    /// </summary>
+    public string? UniformStrategy { get; set; }
+}
+
+/// <summary>
+/// Individual conflict resolution item
+/// </summary>
+public class ConflictResolutionItem
+{
+    public Guid ConflictId { get; set; }
+    public string Strategy { get; set; } = "FieldLevelMerge";
+    public object? MergedData { get; set; }
+}
+
+/// <summary>
+/// Batch resolution response
+/// </summary>
+public class BatchResolveConflictsResponse
+{
+    public int TotalRequested { get; set; }
+    public int SuccessCount { get; set; }
+    public int FailedCount { get; set; }
+    public List<ResolveConflictResponse> Results { get; set; } = [];
+    public DateTime ProcessedAt { get; set; }
+}
+
+/// <summary>
+/// Request to check for duplicates
+/// </summary>
+public class DuplicateCheckRequest
+{
+    [Required]
+    [MaxLength(50)]
+    public string EntityType { get; set; } = string.Empty;
+
+    [Required]
+    public object Data { get; set; } = new();
+
+    /// <summary>
+    /// Check duplicates since this time (default: 24 hours ago)
+    /// </summary>
+    public DateTime? Since { get; set; }
+}
+
+/// <summary>
+/// Duplicate check response
+/// </summary>
+public class DuplicateCheckResponse
+{
+    public bool IsDuplicate { get; set; }
+    public bool IsPotentialDuplicate { get; set; }
+    public string? DuplicateType { get; set; }
+    public decimal Confidence { get; set; }
+    public Guid? ExistingEntityId { get; set; }
+    public DateTime? ExistingEntityTimestamp { get; set; }
+    public List<string> MatchedFields { get; set; } = [];
+    public string RecommendedAction { get; set; } = "Proceed";
+    public List<PotentialDuplicateInfo>? PotentialMatches { get; set; }
+}
+
+/// <summary>
+/// Potential duplicate entity information
+/// </summary>
+public class PotentialDuplicateInfo
+{
+    public Guid EntityId { get; set; }
+    public string EntityType { get; set; } = string.Empty;
+    public decimal Confidence { get; set; }
+    public List<string> MatchedFields { get; set; } = [];
+    public string Summary { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
+/// Sequence validation request
+/// </summary>
+public class SequenceValidationRequest
+{
+    [Required]
+    public List<SyncOperation> Operations { get; set; } = [];
+}
+
+/// <summary>
+/// Sequence validation response
+/// </summary>
+public class SequenceValidationResponse
+{
+    public bool IsValid { get; set; }
+    public bool HasSequenceConflicts { get; set; }
+    public bool CanAutoReorder { get; set; }
+    public List<SequenceIssue> Issues { get; set; } = [];
+    public List<SyncOperation>? ReorderedOperations { get; set; }
+    public string? Message { get; set; }
+}
+
+/// <summary>
+/// Sequence issue information
+/// </summary>
+public class SequenceIssue
+{
+    public string IssueType { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public List<string> AffectedTempIds { get; set; } = [];
+    public string Recommendation { get; set; } = string.Empty;
+    public bool CanAutoResolve { get; set; }
+}
+
+/// <summary>
+/// Conflict analysis request
+/// </summary>
+public class ConflictAnalysisRequest
+{
+    public Guid? SocietyId { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
+    public bool IncludePatterns { get; set; } = true;
+    public bool IncludeTrends { get; set; } = true;
+}
+
+/// <summary>
+/// Conflict analysis response
+/// </summary>
+public class ConflictAnalysisResponse
+{
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public int TotalConflicts { get; set; }
+    public int ResolvedConflicts { get; set; }
+    public int PendingConflicts { get; set; }
+    public decimal ResolutionRate { get; set; }
+    public double AverageResolutionTimeHours { get; set; }
+    public Dictionary<string, int> ByConflictType { get; set; } = [];
+    public Dictionary<string, int> ByEntityType { get; set; } = [];
+    public Dictionary<string, int> ByResolutionStrategy { get; set; } = [];
+    public List<ConflictTrendItem>? DailyTrend { get; set; }
+    public List<ConflictPattern>? Patterns { get; set; }
+    public List<string> Recommendations { get; set; } = [];
+}
+
+/// <summary>
+/// Daily conflict trend
+/// </summary>
+public class ConflictTrendItem
+{
+    public DateTime Date { get; set; }
+    public int TotalConflicts { get; set; }
+    public int Resolved { get; set; }
+    public int Pending { get; set; }
+}
+
+/// <summary>
+/// Conflict pattern information
+/// </summary>
+public class ConflictPattern
+{
+    public string PatternType { get; set; } = string.Empty;
+    public string Description { get; set; } = string.Empty;
+    public int Occurrences { get; set; }
+    public string Severity { get; set; } = "Low"; // Low, Medium, High
+    public string Recommendation { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Idempotency check request
+/// </summary>
+public class IdempotencyCheckRequest
+{
+    [Required]
+    [MaxLength(100)]
+    public string IdempotencyKey { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(50)]
+    public string EntityType { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Idempotency check response
+/// </summary>
+public class IdempotencyCheckResponse
+{
+    public bool AlreadyProcessed { get; set; }
+    public Guid? ExistingEntityId { get; set; }
+    public DateTime? ProcessedAt { get; set; }
+    public string? Message { get; set; }
+}
+
+/// <summary>
+/// Merge preview request
+/// </summary>
+public class MergePreviewRequest
+{
+    [Required]
+    [MaxLength(50)]
+    public string EntityType { get; set; } = string.Empty;
+
+    [Required]
+    public object ClientData { get; set; } = new();
+
+    [Required]
+    public object ServerData { get; set; } = new();
+
+    /// <summary>
+    /// Strategy to preview: LastWriteWins, ClientWins, ServerWins, FieldLevelMerge
+    /// </summary>
+    public string Strategy { get; set; } = "FieldLevelMerge";
+}
+
+/// <summary>
+/// Merge preview response
+/// </summary>
+public class MergePreviewResponse
+{
+    public string Strategy { get; set; } = string.Empty;
+    public object? MergedData { get; set; }
+    public List<string> FieldsFromClient { get; set; } = [];
+    public List<string> FieldsFromServer { get; set; } = [];
+    public List<ConflictFieldInfo> ConflictingFields { get; set; } = [];
+    public bool RequiresManualReview { get; set; }
+}
+
+#endregion

@@ -1,0 +1,23 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Society_Management.Models.Entities;
+
+[Table("Building")]
+public class Building
+{
+    [Key]
+    public Guid BuildingId { get; set; }
+    
+    [Required]
+    public Guid SocietyId { get; set; }
+    
+    [MaxLength(100)]
+    public string? Name { get; set; }
+
+    // Navigation properties
+    [ForeignKey("SocietyId")]
+    public virtual Society Society { get; set; } = null!;
+    
+    public virtual ICollection<Wing> Wings { get; set; } = new List<Wing>();
+}

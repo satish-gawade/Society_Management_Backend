@@ -1,0 +1,458 @@
+﻿using Azure.Identity;
+using Azure.Security.KeyVault.Secrets;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
+using Society_Management.Models.Configuration;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Society_Management.Services;
+
+/// <summary>
+/// Secrets management service interface
+/// </summary>
+public interface ISecretsService
+{
+    /// <summary>
+    /// Get a secret value by name
+    /// </summary>
+    Task<string?> GetSecretAsync(string secretName);
+
+    /// <summary>
+    /// Set a secret value
+    /// </summary>
+    Task<bool> SetSecretAsync(string secretName, string secretValue);
+
+    /// <summary>
+    /// Delete a secret
+    /// </summary>
+    Task<bool> DeleteSecretAsync(string secretName);
+
+    /// <summary>
+    /// Check if Key Vault is available
+    /// </summary>
+    Task<bool> IsKeyVaultAvailableAsync();
+
+    /// <summary>
+    /// Encrypt a value using the data protection key
+    /// </summary>
+    string Encrypt(string plainText);
+
+    /// <summary>
+    /// Decrypt a value using the data protection key
+    /// </summary>
+    string Decrypt(string cipherText);
+
+    /// <summary>
+    /// Generate a cryptographically secure random key
+    /// </summary>
+    string GenerateSecureKey(int lengthBytes = 32);
+}
+
+/// <summary>
+/// Secrets management service implementation
+/// </summary>
+public class SecretsService : ISecretsService
+{
+    private readonly ILogger<SecretsService> _logger;
+    private readonly IConfiguration _configuration;
+    private readonly IMemoryCache _cache;
+    private readonly KeyVaultSettings _keyVaultSettings;
+    private readonly EncryptionSettings _encryptionSettings;
+    private SecretClient? _secretClient;
+    private byte[]? _encryptionKey;
+    private bool _keyVaultInitialized = false;
+
+    public SecretsService(
+        ILogger<SecretsService> logger,
+        IConfiguration configuration,
+        IMemoryCache cache,
+        IOptions<KeyVaultSettings> keyVaultSettings,
+        IOptions<EncryptionSettings> encryptionSettings)
+    {
+        _logger = logger;
+        _configuration = configuration;
+        _cache = cache;
+        _keyVaultSettings = keyVaultSettings.Value;
+        _encryptionSettings = encryptionSettings.Value;
+
+        InitializeKeyVault();
+        InitializeEncryptionKey();
+    }
+
+    private void InitializeKeyVault()
+    {
+        if (!_keyVaultSettings.Enabled || string.IsNullOrEmpty(_keyVaultSettings.VaultUri))
+        {
+            _logger.LogInformation("Key Vault is disabled or not configured");
+            return;
+        }
+
+        try
+        {
+            var credential = CreateAzureCredential();
+            _secretClient = new SecretClient(new Uri(_keyVaultSettings.VaultUri), credential);
+            _keyVaultInitialized = true;
+            _logger.LogInformation("Key Vault client initialized successfully for {VaultUri}", _keyVaultSettings.VaultUri);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to initialize Key Vault client");
+        }
+    }
+
+    private Azure.Core.TokenCredential CreateAzureCredential()
+    {
+        if (_keyVaultSettings.UseManagedIdentity)
+        {
+            _logger.LogInformation("Using Managed Identity for Key Vault authentication");
+            return new DefaultAzureCredential(new DefaultAzureCredentialOptions
+            {
+                ExcludeEnvironmentCredential = false,
+                ExcludeManagedIdentityCredential = false,
+                ExcludeVisualStudioCredential = true,
+                ExcludeVisualStudioCodeCredential = true,
+                ExcludeAzureCliCredential = true,
+                ExcludeInteractiveBrowserCredential = true
+            });
+        }
+        else if (!string.IsNullOrEmpty(_keyVaultSettings.ClientId) &&
+                 !string.IsNullOrEmpty(_keyVaultSettings.ClientSecret) &&
+                 !string.IsNullOrEmpty(_keyVaultSettings.TenantId))
+        {
+            _logger.LogInformation("Using Service Principal for Key Vault authentication");
+            return new ClientSecretCredential(
+                _keyVaultSettings.TenantId,
+                _keyVaultSettings.ClientId,
+                _keyVaultSettings.ClientSecret);
+        }
+        else
+        {
+            // Fall back to DefaultAzureCredential which tries multiple methods
+            _logger.LogInformation("Using DefaultAzureCredential for Key Vault authentication");
+            return new DefaultAzureCredential();
+        }
+    }
+
+    private void InitializeEncryptionKey()
+    {
+        if (!_encryptionSettings.Enabled)
+        {
+            _logger.LogInformation("Field-level encryption is disabled");
+            return;
+        }
+
+        try
+        {
+            // Try to get key from Key Vault first
+            if (_keyVaultInitialized)
+            {
+                var keyTask = GetSecretAsync(SecretNames.EncryptionKey);
+                keyTask.Wait();
+                var keyValue = keyTask.Result;
+
+                if (!string.IsNullOrEmpty(keyValue))
+                {
+                    _encryptionKey = Convert.FromBase64String(keyValue);
+                    _logger.LogInformation("Encryption key loaded from Key Vault");
+                    return;
+                }
+            }
+
+            // Fall back to configuration
+            var configKey = _configuration["Encryption:Key"];
+            if (!string.IsNullOrEmpty(configKey))
+            {
+                _encryptionKey = Convert.FromBase64String(configKey);
+                _logger.LogInformation("Encryption key loaded from configuration");
+                return;
+            }
+
+            // Generate a new key if none exists (for development only)
+            _encryptionKey = GenerateSecureKeyBytes(32);
+            _logger.LogWarning("Generated temporary encryption key. This should be stored in Key Vault for production.");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to initialize encryption key");
+            // Generate fallback key for development
+            _encryptionKey = GenerateSecureKeyBytes(32);
+        }
+    }
+
+    public async Task<string?> GetSecretAsync(string secretName)
+    {
+        // Check cache first
+        var cacheKey = $"secret:{secretName}";
+        if (_cache.TryGetValue(cacheKey, out string? cachedValue))
+        {
+            return cachedValue;
+        }
+
+        // Try Key Vault
+        if (_keyVaultInitialized && _secretClient != null)
+        {
+            try
+            {
+                var secret = await _secretClient.GetSecretAsync(secretName);
+                var value = secret.Value.Value;
+
+                // Cache the secret
+                _cache.Set(cacheKey, value, TimeSpan.FromMinutes(_keyVaultSettings.CacheDurationMinutes));
+
+                return value;
+            }
+            catch (Azure.RequestFailedException ex) when (ex.Status == 404)
+            {
+                _logger.LogWarning("Secret {SecretName} not found in Key Vault", secretName);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to get secret {SecretName} from Key Vault", secretName);
+            }
+        }
+
+        // Fall back to configuration
+        var configValue = _configuration[$"Secrets:{secretName}"];
+        if (!string.IsNullOrEmpty(configValue))
+        {
+            return configValue;
+        }
+
+        return null;
+    }
+
+    public async Task<bool> SetSecretAsync(string secretName, string secretValue)
+    {
+        if (!_keyVaultInitialized || _secretClient == null)
+        {
+            _logger.LogWarning("Key Vault is not initialized. Cannot set secret {SecretName}", secretName);
+            return false;
+        }
+
+        try
+        {
+            await _secretClient.SetSecretAsync(secretName, secretValue);
+
+            // Update cache
+            var cacheKey = $"secret:{secretName}";
+            _cache.Set(cacheKey, secretValue, TimeSpan.FromMinutes(_keyVaultSettings.CacheDurationMinutes));
+
+            _logger.LogInformation("Secret {SecretName} set successfully", secretName);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to set secret {SecretName}", secretName);
+            return false;
+        }
+    }
+
+    public async Task<bool> DeleteSecretAsync(string secretName)
+    {
+        if (!_keyVaultInitialized || _secretClient == null)
+        {
+            _logger.LogWarning("Key Vault is not initialized. Cannot delete secret {SecretName}", secretName);
+            return false;
+        }
+
+        try
+        {
+            var operation = await _secretClient.StartDeleteSecretAsync(secretName);
+            await operation.WaitForCompletionAsync();
+
+            // Remove from cache
+            var cacheKey = $"secret:{secretName}";
+            _cache.Remove(cacheKey);
+
+            _logger.LogInformation("Secret {SecretName} deleted successfully", secretName);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to delete secret {SecretName}", secretName);
+            return false;
+        }
+    }
+
+    public async Task<bool> IsKeyVaultAvailableAsync()
+    {
+        if (!_keyVaultInitialized || _secretClient == null)
+        {
+            return false;
+        }
+
+        try
+        {
+            // Try to list secrets to verify connectivity
+            await foreach (var _ in _secretClient.GetPropertiesOfSecretsAsync().AsPages(pageSizeHint: 1))
+            {
+                return true;
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Key Vault connectivity check failed");
+            return false;
+        }
+    }
+
+    public string Encrypt(string plainText)
+    {
+        if (string.IsNullOrEmpty(plainText))
+            return plainText;
+
+        if (_encryptionKey == null)
+            throw new InvalidOperationException("Encryption key not initialized");
+
+        try
+        {
+            using var aes = Aes.Create();
+            aes.Key = _encryptionKey;
+            aes.GenerateIV();
+
+            using var encryptor = aes.CreateEncryptor();
+            var plainBytes = Encoding.UTF8.GetBytes(plainText);
+            var encryptedBytes = encryptor.TransformFinalBlock(plainBytes, 0, plainBytes.Length);
+
+            // Combine IV and encrypted data
+            var result = new byte[aes.IV.Length + encryptedBytes.Length];
+            Buffer.BlockCopy(aes.IV, 0, result, 0, aes.IV.Length);
+            Buffer.BlockCopy(encryptedBytes, 0, result, aes.IV.Length, encryptedBytes.Length);
+
+            return Convert.ToBase64String(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Encryption failed");
+            throw;
+        }
+    }
+
+    public string Decrypt(string cipherText)
+    {
+        if (string.IsNullOrEmpty(cipherText))
+            return cipherText;
+
+        if (_encryptionKey == null)
+            throw new InvalidOperationException("Encryption key not initialized");
+
+        try
+        {
+            var fullCipher = Convert.FromBase64String(cipherText);
+
+            using var aes = Aes.Create();
+            aes.Key = _encryptionKey;
+
+            // Extract IV and encrypted data
+            var iv = new byte[aes.IV.Length];
+            var cipher = new byte[fullCipher.Length - iv.Length];
+
+            Buffer.BlockCopy(fullCipher, 0, iv, 0, iv.Length);
+            Buffer.BlockCopy(fullCipher, iv.Length, cipher, 0, cipher.Length);
+
+            aes.IV = iv;
+
+            using var decryptor = aes.CreateDecryptor();
+            var plainBytes = decryptor.TransformFinalBlock(cipher, 0, cipher.Length);
+
+            return Encoding.UTF8.GetString(plainBytes);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Decryption failed");
+            throw;
+        }
+    }
+
+    public string GenerateSecureKey(int lengthBytes = 32)
+    {
+        return Convert.ToBase64String(GenerateSecureKeyBytes(lengthBytes));
+    }
+
+    private static byte[] GenerateSecureKeyBytes(int lengthBytes)
+    {
+        var key = new byte[lengthBytes];
+        using var rng = RandomNumberGenerator.Create();
+        rng.GetBytes(key);
+        return key;
+    }
+}
+
+/// <summary>
+/// Extension methods for security configuration
+/// </summary>
+public static class SecurityServiceExtensions
+{
+    /// <summary>
+    /// Add Azure Key Vault configuration provider
+    /// </summary>
+    public static IConfigurationBuilder AddAzureKeyVaultIfConfigured(
+        this IConfigurationBuilder builder,
+        IConfiguration configuration)
+    {
+        var keyVaultSettings = configuration.GetSection("Security:KeyVault").Get<KeyVaultSettings>();
+
+        if (keyVaultSettings?.Enabled == true && !string.IsNullOrEmpty(keyVaultSettings.VaultUri))
+        {
+            try
+            {
+                Azure.Core.TokenCredential credential;
+
+                if (keyVaultSettings.UseManagedIdentity)
+                {
+                    credential = new DefaultAzureCredential();
+                }
+                else if (!string.IsNullOrEmpty(keyVaultSettings.ClientId) &&
+                         !string.IsNullOrEmpty(keyVaultSettings.ClientSecret) &&
+                         !string.IsNullOrEmpty(keyVaultSettings.TenantId))
+                {
+                    credential = new ClientSecretCredential(
+                        keyVaultSettings.TenantId,
+                        keyVaultSettings.ClientId,
+                        keyVaultSettings.ClientSecret);
+                }
+                else
+                {
+                    credential = new DefaultAzureCredential();
+                }
+
+                builder.AddAzureKeyVault(
+                    new Uri(keyVaultSettings.VaultUri),
+                    credential,
+                    new Azure.Extensions.AspNetCore.Configuration.Secrets.AzureKeyVaultConfigurationOptions
+                    {
+                        ReloadInterval = TimeSpan.FromMinutes(keyVaultSettings.ReloadIntervalMinutes)
+                    });
+            }
+            catch (Exception ex)
+            {
+                // Log but don't fail startup - secrets can fall back to configuration
+                Console.WriteLine($"Warning: Failed to configure Azure Key Vault: {ex.Message}");
+            }
+        }
+
+        return builder;
+    }
+
+    /// <summary>
+    /// Add security services to DI container
+    /// </summary>
+    public static IServiceCollection AddSecurityServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        // Configure settings
+        services.Configure<KeyVaultSettings>(configuration.GetSection("Security:KeyVault"));
+        services.Configure<EncryptionSettings>(configuration.GetSection("Security:Encryption"));
+        services.Configure<TlsSettings>(configuration.GetSection("Security:Tls"));
+        services.Configure<DatabaseSecuritySettings>(configuration.GetSection("Security:Database"));
+        services.Configure<BlobSecuritySettings>(configuration.GetSection("Security:BlobStorage"));
+
+        // Register services
+        services.AddSingleton<ISecretsService, SecretsService>();
+
+        return services;
+    }
+}

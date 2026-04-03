@@ -1,0 +1,109 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Data;
+using Society_Management.Models.Entities;
+
+namespace Society_Management.Services;
+
+public interface ILoginHistoryService
+{
+    Task LogLoginAttemptAsync(LoginHistoryEntry entry);
+    Task<List<LoginHistory>> GetUserLoginHistoryAsync(Guid userId, int take = 10);
+    Task<List<LoginHistory>> GetFailedLoginAttemptsAsync(string mobile, Guid? societyId, DateTime since);
+
+    // New admin methods
+    Task<LoginHistoryResponseDto> GetLoginHistoryAsync(LoginHistorySearchDto searchDto, Guid? societyScope = null);
+    Task<LoginHistoryStatsDto> GetLoginHistoryStatsAsync(DateTime? fromDate = null, DateTime? toDate = null, Guid? societyScope = null);
+}
+
+public class LoginHistoryEntry
+{
+    public Guid? UserId { get; set; }
+    public Guid? SocietyId { get; set; }
+    public string? Mobile { get; set; }
+    public string? Email { get; set; }
+    public string LoginStatus { get; set; } = string.Empty;
+    public string? FailureReason { get; set; }
+    public string? IpAddress { get; set; }
+    public string? UserAgent { get; set; }
+    public string LoginMethod { get; set; } = "OTP";
+    public string? DeviceType { get; set; }
+}
+
+public class LoginHistoryService : ILoginHistoryService
+{
+    private readonly SocietyManagementDbContext _context;
+    private readonly ILogger<LoginHistoryService> _logger;
+
+    public LoginHistoryService(SocietyManagementDbContext context, ILogger<LoginHistoryService> logger)
+    {
+        _context = context;
+        _logger = logger;
+    }
+
+    public async Task LogLoginAttemptAsync(LoginHistoryEntry entry)
+    {
+        try
+        {
+            var loginHistory = new LoginHistory
+            {
+                LoginHistoryId = Guid.NewGuid(),
+                UserId = entry.UserId,
+                SocietyId = entry.SocietyId,
+                Mobile = entry.Mobile,
+                Email = entry.Email,
+                LoginStatus = entry.LoginStatus,
+                FailureReason = entry.FailureReason,
+                IpAddress = entry.IpAddress,
+                UserAgent = entry.UserAgent,
+                LoginMethod = entry.LoginMethod,
+                DeviceType = entry.DeviceType,
+                CreatedAt = DateTime.UtcNow
+            };
+
+            _context.LoginHistories.Add(loginHistory);
+            await _context.SaveChangesAsync();
+
+            _logger.LogInformation("Login attempt logged for mobile: {Mobile}, status: {Status}", 
+                entry.Mobile, entry.LoginStatus);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error logging login attempt for mobile: {Mobile}", entry.Mobile);
+        }
+    }
+
+    public async Task<List<LoginHistory>> GetUserLoginHistoryAsync(Guid userId, int take = 10)
+    {
+        try
+        {
+            return await _context.LoginHistories
+                .Where(lh => lh.UserId == userId)
+                .OrderByDescending(lh => lh.CreatedAt)
+                .Take(take)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting login history for user: {UserId}", userId);
+            return new List<LoginHistory>();
+        }
+    }
+
+    public async Task<List<LoginHistory>> GetFailedLoginAttemptsAsync(string mobile, Guid? societyId, DateTime since)
+    {
+        try
+        {
+            return await _context.LoginHistories
+                .Where(lh => lh.Mobile == mobile && lh.SocietyId == societyId)
+                .Where(lh => lh.LoginStatus == "FAILED")
+                .Where(lh => lh.CreatedAt >= since)
+                .OrderByDescending(lh => lh.CreatedAt)
+                .ToListAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting failed login attempts for mobile: {Mobile}", mobile);
+            return new List<LoginHistory>();
+        }
+    }
+}

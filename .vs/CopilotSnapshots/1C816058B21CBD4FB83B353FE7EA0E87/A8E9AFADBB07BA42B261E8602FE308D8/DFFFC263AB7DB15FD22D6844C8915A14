@@ -1,0 +1,27 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Society_Management.Models.Entities;
+
+[Table("Payment")]
+public class Payment
+{
+    [Key]
+    public Guid PaymentId { get; set; }
+    
+    public Guid? BillId { get; set; }
+    
+    [MaxLength(100)]
+    public string? TxnId { get; set; }
+    
+    [Column(TypeName = "decimal(10,2)")]
+    public decimal? Amount { get; set; }
+    
+    public byte Status { get; set; }
+    
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    // Navigation properties
+    [ForeignKey("BillId")]
+    public virtual Bill? Bill { get; set; }
+}

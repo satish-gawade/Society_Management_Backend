@@ -1,0 +1,239 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Society_Management.Models.DTOs.Auth;
+using Society_Management.Services;
+
+namespace Society_Management.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class AuthController : ControllerBase
+{
+    private readonly IAuthService _authService;
+    private readonly ILogger<AuthController> _logger;
+
+    public AuthController(IAuthService authService, ILogger<AuthController> logger)
+    {
+        _authService = authService;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Request OTP for authentication/registration
+    /// Rate limited to prevent abuse
+    /// </summary>
+    /// <param name="request">Request OTP containing mobile/email and purpose</param>
+    /// <returns>Response indicating OTP send status with rate limit information</returns>
+    [HttpPost("request-otp")]
+    public async Task<ActionResult<OtpResponseDto>> RequestOtp([FromBody] RequestOtpDto request)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
+        try
+        {
+            var result = await _authService.RequestOtpAsync(request);
+
+            if (result.Success)
+            {
+                return Ok(result);
+            }
+            else
+            {
+                return BadRequest(result);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RequestOtp endpoint");
+            return StatusCode(500, new OtpResponseDto 
+            { 
+                Success = false, 
+                Message = "Internal server error occurred" 
+            });
+        }
+    }
+
+    /// <summary>
+    /// Send OTP to mobile number for authentication (Legacy endpoint)
+    /// </summary>
+    /// <param name="request">Send OTP request containing mobile number and optional society ID</param>
+    /// <returns>Response indicating OTP send status</returns>
+    [HttpPost("send-otp")]
+    public async Task<ActionResult<OtpResponseDto>> SendOtp([FromBody] SendOtpRequestDto request)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
+        try
+        {
+            var result = await _authService.SendOtpAsync(request);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in SendOtp endpoint");
+            return StatusCode(500, new OtpResponseDto 
+            { 
+                Success = false, 
+                Message = "Internal server error occurred" 
+            });
+        }
+    }
+
+    /// <summary>
+    /// Verify OTP and authenticate user
+    /// </summary>
+    /// <param name="request">Verify OTP request containing mobile, society ID, and OTP</param>
+    /// <returns>JWT token and user information if successful</returns>
+    [HttpPost("verify-otp")]
+    public async Task<ActionResult<AuthResponseDto>> VerifyOtp([FromBody] VerifyOtpRequestDto request)
+    {
+        if (!ModelState.IsValid)
+        {
+            return BadRequest(ModelState);
+        }
+
+        try
+        {
+            // Extract client information
+            request.IpAddress ??= GetClientIpAddress();
+            request.UserAgent ??= Request.Headers.UserAgent.ToString();
+            request.DeviceType ??= DetermineDeviceType(request.UserAgent);
+
+            var result = await _authService.VerifyOtpAndLoginAsync(request);
+
+            if (result.Success)
+            {
+                return Ok(result);
+            }
+            else
+            {
+                return BadRequest(result);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in VerifyOtp endpoint");
+            return StatusCode(500, new AuthResponseDto 
+            { 
+                Success = false, 
+                Message = "Internal server error occurred" 
+            });
+        }
+    }
+
+    /// <summary>
+    /// Refresh JWT token using refresh token
+    /// </summary>
+    /// <param name="refreshToken">The refresh token</param>
+    /// <returns>New JWT token if successful</returns>
+    [HttpPost("refresh-token")]
+    public async Task<ActionResult<AuthResponseDto>> RefreshToken([FromBody] string refreshToken)
+    {
+        if (string.IsNullOrEmpty(refreshToken))
+        {
+            return BadRequest(new AuthResponseDto 
+            { 
+                Success = false, 
+                Message = "Refresh token is required" 
+            });
+        }
+
+        try
+        {
+            var result = await _authService.RefreshTokenAsync(refreshToken);
+
+            if (result.Success)
+            {
+                return Ok(result);
+            }
+            else
+            {
+                return BadRequest(result);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RefreshToken endpoint");
+            return StatusCode(500, new AuthResponseDto 
+            { 
+                Success = false, 
+                Message = "Internal server error occurred" 
+            });
+        }
+    }
+
+    /// <summary>
+    /// Get current user information
+    /// </summary>
+    /// <returns>Current user information</returns>
+    [HttpGet("me")]
+    [Authorize]
+    public async Task<ActionResult<UserInfoDto>> GetCurrentUser()
+    {
+        try
+        {
+            var userIdClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+            if (!Guid.TryParse(userIdClaim, out var userId))
+            {
+                return BadRequest("Invalid user ID");
+            }
+
+            var userInfo = await _authService.GetUserInfoAsync(userId);
+
+            if (userInfo == null)
+            {
+                return NotFound("User not found");
+            }
+
+            return Ok(userInfo);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in GetCurrentUser endpoint");
+            return StatusCode(500, "Internal server error occurred");
+        }
+    }
+
+    /// <summary>
+    /// Logout (client-side token invalidation)
+    /// </summary>
+    /// <returns>Success message</returns>
+    [HttpPost("logout")]
+    [Authorize]
+    public IActionResult Logout()
+    {
+        try
+        {
+            // Since we're using JWT, logout is handled client-side by discarding the token
+            // TODO: Implement server-side token blacklisting if needed
+            return Ok(new { success = true, message = "Logged out successfully" });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in Logout endpoint");
+            return StatusCode(500, "Internal server error occurred");
+        }
+    }
+
+    /// <summary>
+    /// Health check endpoint for the authentication service
+    /// </summary>
+    /// <returns>Service health status</returns>
+    [HttpGet("health")]
+    public IActionResult Health()
+    {
+        return Ok(new 
+        { 
+            status = "healthy", 
+            timestamp = DateTime.UtcNow,
+            service = "Society Management Auth API"
+        });
+    }
+}

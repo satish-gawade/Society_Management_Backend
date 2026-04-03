@@ -1,0 +1,40 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Society_Management.Models.Entities;
+
+[Table("Unit")]
+public class Unit
+{
+    [Key]
+    public Guid UnitId { get; set; }
+    
+    public Guid? SocietyId { get; set; }
+    
+    public Guid? WingId { get; set; }
+    
+    [MaxLength(20)]
+    public string? FlatNumber { get; set; }
+    
+    public int? Floor { get; set; }
+    
+    public Guid? OwnerUserId { get; set; }
+
+    // Navigation properties
+    [ForeignKey("SocietyId")]
+    public virtual Society? Society { get; set; }
+    
+    [ForeignKey("WingId")]
+    public virtual Wing? Wing { get; set; }
+    
+    [ForeignKey("OwnerUserId")]
+    public virtual User? Owner { get; set; }
+    
+    public virtual ICollection<Bill> Bills { get; set; } = new List<Bill>();
+    public virtual ICollection<Visitor> Visitors { get; set; } = new List<Visitor>();
+    public virtual ICollection<AmenityBooking> AmenityBookings { get; set; } = new List<AmenityBooking>();
+    public virtual ICollection<Complaint> Complaints { get; set; } = new List<Complaint>();
+    public virtual ICollection<Ledger> Ledgers { get; set; } = new List<Ledger>();
+    public virtual ICollection<SosEvent> SosEvents { get; set; } = new List<SosEvent>();
+    public virtual ICollection<ParkingSlot> ParkingSlots { get; set; } = new List<ParkingSlot>();
+}

@@ -1,0 +1,193 @@
+﻿{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=SocietyManagement;Trusted_Connection=true;MultipleActiveResultSets=true;TrustServerCertificate=true;Encrypt=true"
+  },
+  "Security": {
+    "KeyVault": {
+      "Enabled": false,
+      "VaultUri": "",
+      "UseManagedIdentity": true,
+      "ClientId": "",
+      "ClientSecret": "",
+      "TenantId": "",
+      "CacheDurationMinutes": 30,
+      "ReloadIntervalMinutes": 5
+    },
+    "Encryption": {
+      "Enabled": true,
+      "DataProtectionKeyName": "DataProtectionKey",
+      "KeyRotationDays": 90,
+      "SymmetricAlgorithm": "AES-256",
+      "FieldLevelEncryptionEnabled": false,
+      "EncryptedFields": [
+        "IdProofNumber",
+        "BankAccountNumber",
+        "PanNumber",
+        "AadhaarNumber"
+      ]
+    },
+    "Tls": {
+      "EnforceHttps": true,
+      "MinimumTlsVersion": "1.2",
+      "EnableHsts": true,
+      "HstsMaxAgeDays": 365,
+      "HstsIncludeSubdomains": true,
+      "HstsPreload": false
+    },
+    "Database": {
+      "TdeEnabled": true,
+      "AlwaysEncryptedEnabled": false,
+      "EncryptConnection": true,
+      "TrustServerCertificate": true
+    },
+    "BlobStorage": {
+      "SseEnabled": true,
+      "KeySource": "Microsoft",
+      "RequireSecureTransfer": true,
+      "MinimumTlsVersion": "TLS1_2",
+      "SoftDeleteEnabled": true,
+      "SoftDeleteRetentionDays": 30
+    }
+  },
+  "AuditLog": {
+    "IsEnabled": true,
+    "LogRequestBody": false,
+    "LogResponseBody": false,
+    "LogQueryStrings": true,
+    "ExcludedPaths": [ "/health", "/metrics" ],
+    "ExcludedHttpMethods": [ "OPTIONS", "HEAD" ],
+    "SensitiveFields": [ "password", "token", "apikey", "secret" ],
+    "MaxRequestBodyLength": 10000,
+    "MaxResponseBodyLength": 5000,
+    "RetentionDays": 365,
+    "CleanupIntervalHours": 24,
+    "EnableAlerts": true
+  },
+  "JwtSettings": {
+    "SecretKey": "YourSuperSecretKeyForJWTTokenGenerationThatShouldBeAtLeast32CharactersLong",
+    "Issuer": "SocietyManagementAPI",
+    "Audience": "SocietyManagementClients",
+    "ExpiryMinutes": 60,
+    "RefreshTokenExpiryDays": 7
+  },
+  "OtpSettings": {
+    "ExpiryMinutes": 5,
+    "MaxAttempts": 5,
+    "CooldownMinutes": 30
+  },
+  "CredentialLoginSettings": {
+    "EnableCredentialLogin": true,
+    "AdminOnlyCredentialLogin": true,
+    "PasswordMinLength": 8,
+    "RequireUppercase": true,
+    "RequireLowercase": true,
+    "RequireNumbers": true,
+    "RequireSpecialChars": true,
+    "PasswordExpiryDays": 90,
+    "MaxPasswordHistory": 5
+  },
+  "SmsSettings": {
+    "ApiKey": "your-sms-api-key",
+    "SenderId": "SOCIETY",
+    "TemplateId": "your-template-id"
+  },
+  "EmailSettings": {
+    "SmtpHost": "smtp.gmail.com",
+    "SmtpPort": 587,
+    "FromEmail": "noreply@societymanagement.com",
+    "FromName": "Society Management System",
+    "Username": "your-email@gmail.com",
+    "Password": "your-app-password"
+  },
+  "FileStorage": {
+    "BasePath": "wwwroot/uploads",
+    "MaxFileSizeMB": 10,
+    "AllowedExtensions": [ ".jpg", ".jpeg", ".png", ".pdf", ".doc", ".docx" ]
+  },
+  "BlobStorage": {
+    "ConnectionString": "UseDevelopmentStorage=true",
+    "ProfilePhotosContainer": "profile-photos",
+    "SasTokenExpiryHours": 24,
+    "MaxFileSizeMB": 10,
+    "MaxImageWidth": 2048,
+    "MaxImageHeight": 2048,
+    "MinImageWidth": 100,
+    "MinImageHeight": 100,
+    "ImageQuality": 85,
+    "ProcessedImageMaxWidth": 800,
+    "ProcessedImageMaxHeight": 800,
+    "AllowedMimeTypes": [ "image/jpeg", "image/jpg", "image/png", "image/webp" ],
+    "AllowedExtensions": [ ".jpg", ".jpeg", ".png", ".webp" ]
+  },
+  "ComplaintSettings": {
+    "AutoCloseDaysAfterResolution": 7,
+    "AutoCloseEnabled": true,
+    "DefaultRatingOnAutoClose": 4,
+    "SendReminderBeforeAutoClose": true,
+    "ReminderDaysBeforeAutoClose": 2,
+    "AutoCloseJobIntervalHours": 4,
+    "AutoCloseBatchSize": 100,
+    "AssumesSatisfiedOnAutoClose": true,
+    "AutoCloseSystemMessage": "Complaint automatically closed after {0} days without response. If you have any concerns, please reopen the complaint."
+  },
+  "SlaMonitoringSettings": {
+    "IsEnabled": true,
+    "MonitoringIntervalMinutes": 15,
+    "AutoEscalationEnabled": true,
+    "BatchSize": 100
+  },
+  "DataRetentionSettings": {
+    "EnableAutomaticEnforcement": true,
+    "EnforcementSchedule": "0 2 * * *",
+    "BatchSize": 1000,
+    "MaxConcurrentPolicies": 3,
+    "EnableNotifications": true,
+    "DefaultArchiveContainer": "retention-archive",
+    "EnableAuditLogging": true,
+    "DefaultPeriods": {
+      "FinancialRecordsDays": 5475,
+      "ComplianceRecordsDays": 5475,
+      "AuditLogsDays": 2555,
+      "OperationalRecordsDays": 1095,
+      "VisitorRecordsDays": 730,
+      "SessionDataDays": 90,
+      "TemporaryFilesDays": 7
+    }
+  },
+  "SyncRetrySettings": {
+    "MaxRetryAttempts": 5,
+    "InitialRetryDelaySeconds": 30,
+    "MaxRetryDelaySeconds": 3600,
+    "RetryBackoffMultiplier": 2.0,
+    "RetryJitterPercent": 20,
+    "DeadLetterAfterMaxRetries": true,
+    "EnableServiceBusDeadLetter": false,
+    "ServiceBusConnectionString": "",
+    "DeadLetterQueueName": "sync-dead-letter",
+    "RetryQueueName": "sync-retry",
+    "ProcessingBatchSize": 50,
+    "RetryProcessingIntervalSeconds": 60,
+    "CleanupRetainDays": 30,
+    "RetryableErrorCodes": [
+      "NETWORK_ERROR",
+      "TIMEOUT",
+      "SERVICE_UNAVAILABLE",
+      "RATE_LIMITED",
+      "TRANSIENT_ERROR"
+    ],
+    "NonRetryableErrorCodes": [
+      "VALIDATION_ERROR",
+      "DUPLICATE",
+      "ENTITY_NOT_FOUND",
+      "PERMISSION_DENIED",
+      "INVALID_DATA"
+    ]
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}

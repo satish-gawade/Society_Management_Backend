@@ -1,0 +1,85 @@
+﻿{
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=SocietyManagement;Trusted_Connection=true;MultipleActiveResultSets=true;TrustServerCertificate=true"
+  },
+  "JwtSettings": {
+    "SecretKey": "YourSuperSecretKeyForJWTTokenGenerationThatShouldBeAtLeast32CharactersLong",
+    "Issuer": "SocietyManagementAPI",
+    "Audience": "SocietyManagementClients",
+    "ExpiryMinutes": 60,
+    "RefreshTokenExpiryDays": 7
+  },
+  "OtpSettings": {
+    "ExpiryMinutes": 5,
+    "MaxAttempts": 5,
+    "CooldownMinutes": 30
+  },
+  "CredentialLoginSettings": {
+    "EnableCredentialLogin": true,
+    "AdminOnlyCredentialLogin": true,
+    "PasswordMinLength": 8,
+    "RequireUppercase": true,
+    "RequireLowercase": true,
+    "RequireNumbers": true,
+    "RequireSpecialChars": true,
+    "PasswordExpiryDays": 90,
+    "MaxPasswordHistory": 5
+  },
+  "SmsSettings": {
+    "ApiKey": "your-sms-api-key",
+    "SenderId": "SOCIETY",
+    "TemplateId": "your-template-id"
+  },
+  "EmailSettings": {
+    "SmtpHost": "smtp.gmail.com",
+    "SmtpPort": 587,
+    "FromEmail": "noreply@societymanagement.com",
+    "FromName": "Society Management System",
+    "Username": "your-email@gmail.com",
+    "Password": "your-app-password"
+  },
+  "FileStorage": {
+    "BasePath": "wwwroot/uploads",
+    "MaxFileSizeMB": 10,
+    "AllowedExtensions": [".jpg", ".jpeg", ".png", ".pdf", ".doc", ".docx"]
+  },
+  "BlobStorage": {
+    "ConnectionString": "UseDevelopmentStorage=true",
+    "ProfilePhotosContainer": "profile-photos",
+    "SasTokenExpiryHours": 24,
+    "MaxFileSizeMB": 10,
+    "MaxImageWidth": 2048,
+    "MaxImageHeight": 2048,
+    "MinImageWidth": 100,
+    "MinImageHeight": 100,
+    "ImageQuality": 85,
+    "ProcessedImageMaxWidth": 800,
+    "ProcessedImageMaxHeight": 800,
+    "AllowedMimeTypes": ["image/jpeg", "image/jpg", "image/png", "image/webp"],
+    "AllowedExtensions": [".jpg", ".jpeg", ".png", ".webp"]
+  },
+  "ComplaintSettings": {
+    "AutoCloseDaysAfterResolution": 7,
+    "AutoCloseEnabled": true,
+    "DefaultRatingOnAutoClose": 4,
+    "SendReminderBeforeAutoClose": true,
+    "ReminderDaysBeforeAutoClose": 2,
+    "AutoCloseJobIntervalHours": 4,
+    "AutoCloseBatchSize": 100,
+    "AssumesSatisfiedOnAutoClose": true,
+    "AutoCloseSystemMessage": "Complaint automatically closed after {0} days without response. If you have any concerns, please reopen the complaint."
+  },
+  "SlaMonitoringSettings": {
+    "IsEnabled": true,
+    "MonitoringIntervalMinutes": 15,
+    "AutoEscalationEnabled": true,
+    "BatchSize": 100
+  },
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "AllowedHosts": "*"
+}

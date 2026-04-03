@@ -1,0 +1,360 @@
+### T0038 Payment Webhook Testing Script
+### Use with REST Client extension in VS Code or any HTTP client
+
+@baseUrl = http://localhost:5000
+@societyId = 3fa85f64-5717-4562-b3fc-2c963f66afa6
+@webhookSecret = mock_webhook_secret_for_testing
+
+### ==========================================
+### 1. TEST: Payment Success Webhook (Mock Gateway)
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/mock
+Content-Type: application/json
+
+{
+  "eventId": "evt_test_success_001",
+  "eventType": "payment.captured",
+  "paymentIntentId": "PI_20250115_abc123",
+  "gatewayTransactionId": "txn_mock_success_001",
+  "gatewayName": "MockGateway",
+  "status": "Success",
+  "amount": 5000.00,
+  "currency": "INR",
+  "eventTimestamp": "2025-01-15T10:30:00Z",
+  "signature": "computed_hmac_signature_here",
+  "rawPayload": "{\"event_type\":\"payment.captured\",\"payment_id\":\"txn_mock_success_001\"}",
+  "eventData": {
+    "payment_method": "UPI",
+    "upi_id": "user@upi",
+    "bank": "HDFC"
+  },
+  "headers": {
+    "X-Gateway-Signature": "computed_hmac_signature_here"
+  }
+}
+
+### Expected: 200 OK
+### Verify:
+### - Payment status = "Success"
+### - Bill status = "Paid"
+### - UnitLedger has new credit entry
+### - Receipt is generated
+### - WebhookEventLog has "Processed" status
+
+### ==========================================
+### 2. TEST: Duplicate Webhook (Idempotency Check)
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/mock
+Content-Type: application/json
+
+{
+  "eventId": "evt_test_success_001",
+  "eventType": "payment.captured",
+  "paymentIntentId": "PI_20250115_abc123",
+  "gatewayTransactionId": "txn_mock_success_001",
+  "gatewayName": "MockGateway",
+  "status": "Success",
+  "amount": 5000.00,
+  "currency": "INR",
+  "eventTimestamp": "2025-01-15T10:30:00Z",
+  "signature": "computed_hmac_signature_here",
+  "rawPayload": "{\"event_type\":\"payment.captured\",\"payment_id\":\"txn_mock_success_001\"}",
+  "eventData": {
+    "payment_method": "UPI",
+    "upi_id": "user@upi"
+  }
+}
+
+### Expected: 200 OK with message "Event already processed successfully"
+### Verify: No duplicate ledger entries, receipts, or webhook logs
+
+### ==========================================
+### 3. TEST: Payment Failure Webhook
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/mock
+Content-Type: application/json
+
+{
+  "eventId": "evt_test_fail_001",
+  "eventType": "payment.failed",
+  "paymentIntentId": "PI_20250115_xyz789",
+  "gatewayTransactionId": "txn_mock_fail_001",
+  "gatewayName": "MockGateway",
+  "status": "Failed",
+  "amount": 3000.00,
+  "currency": "INR",
+  "eventTimestamp": "2025-01-15T10:35:00Z",
+  "signature": "computed_hmac_signature_here",
+  "rawPayload": "{\"event_type\":\"payment.failed\",\"payment_id\":\"txn_mock_fail_001\"}",
+  "eventData": {
+    "payment_method": "UPI",
+    "failure_reason": "Insufficient funds",
+    "error_code": "BAD_REQUEST_ERROR"
+  }
+}
+
+### Expected: 200 OK
+### Verify:
+### - Payment status = "Failed"
+### - Bill status unchanged (still "Pending")
+### - No ledger entry created
+### - No receipt generated
+
+### ==========================================
+### 4. TEST: Payment Authorized (Pre-authorization)
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/mock
+Content-Type: application/json
+
+{
+  "eventId": "evt_test_auth_001",
+  "eventType": "payment.authorized",
+  "paymentIntentId": "PI_20250115_auth123",
+  "gatewayTransactionId": "txn_mock_auth_001",
+  "gatewayName": "MockGateway",
+  "status": "Authorized",
+  "amount": 10000.00,
+  "currency": "INR",
+  "eventTimestamp": "2025-01-15T10:40:00Z",
+  "signature": "computed_hmac_signature_here",
+  "rawPayload": "{\"event_type\":\"payment.authorized\",\"payment_id\":\"txn_mock_auth_001\"}",
+  "eventData": {
+    "payment_method": "Card",
+    "card_type": "Credit",
+    "card_network": "Visa"
+  }
+}
+
+### Expected: 200 OK
+### Verify:
+### - Payment status = "Authorized"
+### - Bill status unchanged
+### - No ledger entry yet (only on capture/success)
+
+### ==========================================
+### 5. TEST: Refund Webhook
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/mock
+Content-Type: application/json
+
+{
+  "eventId": "evt_test_refund_001",
+  "eventType": "refund.processed",
+  "paymentIntentId": "PI_20250115_abc123",
+  "gatewayTransactionId": "rfnd_mock_001",
+  "gatewayName": "MockGateway",
+  "status": "Refunded",
+  "amount": 5000.00,
+  "currency": "INR",
+  "eventTimestamp": "2025-01-15T11:00:00Z",
+  "signature": "computed_hmac_signature_here",
+  "rawPayload": "{\"event_type\":\"refund.processed\",\"refund_id\":\"rfnd_mock_001\"}",
+  "eventData": {
+    "refund_reason": "Duplicate payment",
+    "refund_status": "processed"
+  }
+}
+
+### Expected: 200 OK
+### Verify: Webhook logged (refund handling logic can be expanded)
+
+### ==========================================
+### 6. TEST: Batch Webhook Processing
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/batch
+Content-Type: application/json
+
+{
+  "webhooks": [
+    {
+      "eventId": "evt_batch_001",
+      "eventType": "payment.captured",
+      "paymentIntentId": "PI_BATCH_001",
+      "gatewayTransactionId": "txn_batch_001",
+      "gatewayName": "MockGateway",
+      "status": "Success",
+      "amount": 2000.00,
+      "currency": "INR",
+      "eventTimestamp": "2025-01-15T12:00:00Z",
+      "signature": "sig1",
+      "rawPayload": "{}"
+    },
+    {
+      "eventId": "evt_batch_002",
+      "eventType": "payment.captured",
+      "paymentIntentId": "PI_BATCH_002",
+      "gatewayTransactionId": "txn_batch_002",
+      "gatewayName": "MockGateway",
+      "status": "Success",
+      "amount": 3000.00,
+      "currency": "INR",
+      "eventTimestamp": "2025-01-15T12:01:00Z",
+      "signature": "sig2",
+      "rawPayload": "{}"
+    },
+    {
+      "eventId": "evt_batch_003",
+      "eventType": "payment.failed",
+      "paymentIntentId": "PI_BATCH_003",
+      "gatewayTransactionId": "txn_batch_003",
+      "gatewayName": "MockGateway",
+      "status": "Failed",
+      "amount": 1500.00,
+      "currency": "INR",
+      "eventTimestamp": "2025-01-15T12:02:00Z",
+      "signature": "sig3",
+      "rawPayload": "{}"
+    }
+  ],
+  "continueOnError": true,
+  "enableParallelProcessing": true,
+  "maxConcurrency": 5
+}
+
+### Expected: 200 OK with batch summary
+### Response format:
+### {
+###   "status": "completed",
+###   "summary": {
+###     "totalWebhooks": 3,
+###     "processedSuccessfully": 2,
+###     "failed": 0,
+###     "skipped": 1
+###   }
+### }
+
+### ==========================================
+### 7. TEST: Invalid Signature (Security Test)
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/payments/mock
+Content-Type: application/json
+
+{
+  "eventId": "evt_test_invalid_sig",
+  "eventType": "payment.captured",
+  "paymentIntentId": "PI_20250115_hack",
+  "gatewayTransactionId": "txn_hack",
+  "gatewayName": "MockGateway",
+  "status": "Success",
+  "amount": 999999.00,
+  "currency": "INR",
+  "eventTimestamp": "2025-01-15T13:00:00Z",
+  "signature": "INVALID_SIGNATURE_12345",
+  "rawPayload": "{}"
+}
+
+### Expected: 400 Bad Request with "Invalid signature" error
+### Verify: WebhookEventLog status = "Failed", SignatureVerified = false
+
+### ==========================================
+### 8. ADMIN: Get Webhook Analytics
+### ==========================================
+### @name GetWebhookAnalytics
+
+GET {{baseUrl}}/api/webhooks/analytics?societyId={{societyId}}&fromDate=2025-01-01&toDate=2025-01-31
+Authorization: Bearer {{adminToken}}
+
+### Expected: Webhook statistics with success rates, gateway breakdown
+
+### ==========================================
+### 9. ADMIN: Get Failed Webhooks
+### ==========================================
+
+GET {{baseUrl}}/api/webhooks/failed?page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Expected: List of failed webhooks with error details
+
+### ==========================================
+### 10. ADMIN: Retry Failed Webhook
+### ==========================================
+
+POST {{baseUrl}}/api/webhooks/retry/evt_test_fail_001
+Authorization: Bearer {{adminToken}}
+
+### Expected: 200 OK with retry result
+
+### ==========================================
+### 11. ADMIN: Get Webhook Event Status
+### ==========================================
+
+GET {{baseUrl}}/api/webhooks/status/evt_test_success_001
+Authorization: Bearer {{adminToken}}
+
+### Expected: Detailed event processing status
+
+### ==========================================
+### 12. USER: Check Ledger After Payment
+### ==========================================
+
+GET {{baseUrl}}/api/Ledger/unit/{unitId}?page=1&pageSize=20
+Authorization: Bearer {{userToken}}
+
+### Expected: Ledger entries with recent payment credit
+### Verify:
+### - Entry with TransactionType = "Payment"
+### - EntryType = "Credit"
+### - Amount matches payment amount
+### - Running balance updated correctly
+
+### ==========================================
+### 13. USER: Get Receipt for Payment
+### ==========================================
+
+GET {{baseUrl}}/api/Receipt/payment/{paymentId}
+Authorization: Bearer {{userToken}}
+
+### Expected: Receipt details with PDF URL
+
+### ==========================================
+### 14. USER: Download Receipt PDF
+### ==========================================
+
+GET {{baseUrl}}/api/Receipt/{receiptId}/download
+Authorization: Bearer {{userToken}}
+
+### Expected: PDF file download
+
+### ==========================================
+### VERIFICATION QUERIES (SQL)
+### ==========================================
+
+### Query 1: Check Webhook Processing
+### SELECT * FROM WebhookEventLog 
+### WHERE EventId = 'evt_test_success_001'
+### ORDER BY ReceivedAt DESC;
+
+### Query 2: Check Payment Status
+### SELECT PaymentId, PaymentIntentId, PaymentStatus, CompletedAt 
+### FROM Payment 
+### WHERE PaymentIntentId = 'PI_20250115_abc123';
+
+### Query 3: Check Ledger Entry
+### SELECT * FROM UnitLedger 
+### WHERE PaymentId = (SELECT PaymentId FROM Payment WHERE PaymentIntentId = 'PI_20250115_abc123')
+### ORDER BY CreatedAt DESC;
+
+### Query 4: Check Receipt
+### SELECT * FROM Receipt 
+### WHERE PaymentId = (SELECT PaymentId FROM Payment WHERE PaymentIntentId = 'PI_20250115_abc123');
+
+### Query 5: Check Bill Status
+### SELECT BillId, BillNumber, Status, PaidAmount, TotalAmount 
+### FROM Bill 
+### WHERE BillId = (SELECT BillId FROM Payment WHERE PaymentIntentId = 'PI_20250115_abc123');
+
+### Query 6: Check Payment Status History
+### SELECT * FROM PaymentStatusHistory 
+### WHERE PaymentId = (SELECT PaymentId FROM Payment WHERE PaymentIntentId = 'PI_20250115_abc123')
+### ORDER BY ChangedAt;
+
+### ==========================================
+### END OF TEST SCRIPT
+### ==========================================

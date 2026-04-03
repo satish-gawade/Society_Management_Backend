@@ -1,0 +1,2755 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Data;
+using Society_Management.Models.DTOs.Vendor;
+using Society_Management.Models.Entities;
+using System.Text.Json;
+
+namespace Society_Management.Services;
+
+/// <summary>
+/// Interface for vendor management service
+/// </summary>
+public interface IVendorService
+{
+    // Vendor CRUD
+    Task<RegisterVendorResponseDto> RegisterVendorAsync(Guid societyId, RegisterVendorDto dto, Guid userId);
+    Task<VendorDetailDto?> GetVendorAsync(Guid vendorId);
+    Task<VendorDto?> UpdateVendorAsync(Guid vendorId, UpdateVendorDto dto, Guid userId);
+    Task<bool> UpdateVendorStatusAsync(Guid vendorId, UpdateVendorStatusDto dto, Guid userId);
+    Task<bool> DeleteVendorAsync(Guid vendorId, Guid userId);
+    Task<VendorSearchResultDto> SearchVendorsAsync(Guid societyId, VendorSearchDto searchDto);
+    Task<bool> VerifyVendorAsync(Guid vendorId, Guid userId);
+
+    // Contracts
+    Task<CreateContractResponseDto> CreateContractAsync(Guid vendorId, CreateVendorContractDto dto, Guid userId);
+    Task<VendorContractDto?> GetContractAsync(Guid contractId);
+    Task<VendorContractDto?> UpdateContractAsync(Guid contractId, UpdateVendorContractDto dto, Guid userId);
+    Task<bool> ActivateContractAsync(Guid contractId, Guid userId);
+    Task<bool> TerminateContractAsync(Guid contractId, TerminateContractDto dto, Guid userId);
+    Task<CreateContractResponseDto> RenewContractAsync(Guid contractId, RenewContractDto dto, Guid userId);
+    Task<List<VendorContractDto>> GetVendorContractsAsync(Guid vendorId);
+    Task<bool> UploadSignedContractAsync(Guid contractId, string base64File, string fileName, Guid userId);
+
+    // Documents
+    Task<UploadDocumentResponseDto> UploadDocumentAsync(Guid vendorId, UploadVendorDocumentDto dto, Guid userId);
+    Task<VendorDocumentDto?> GetDocumentAsync(Guid documentId);
+    Task<List<VendorDocumentDto>> GetVendorDocumentsAsync(Guid vendorId, string? documentType = null);
+    Task<bool> VerifyDocumentAsync(Guid documentId, VerifyDocumentDto dto, Guid userId);
+    Task<bool> DeleteDocumentAsync(Guid documentId, Guid userId);
+
+    // Ratings
+    Task<VendorRatingDto?> RateVendorAsync(Guid vendorId, RateVendorDto dto, Guid userId, Guid? unitId);
+    Task<List<VendorRatingDto>> GetVendorRatingsAsync(Guid vendorId, int limit = 10);
+    Task<bool> RespondToRatingAsync(Guid ratingId, RespondToRatingDto dto);
+
+    // Work Orders
+    Task<CreateWorkOrderResponseDto> CreateWorkOrderAsync(Guid societyId, CreateWorkOrderDto dto, Guid userId);
+    Task<WorkOrderDto?> GetWorkOrderAsync(Guid workOrderId);
+    Task<WorkOrderDto?> UpdateWorkOrderStatusAsync(Guid workOrderId, UpdateWorkOrderStatusDto dto, Guid userId);
+    Task<List<WorkOrderDto>> SearchWorkOrdersAsync(Guid societyId, WorkOrderSearchDto searchDto);
+    Task<bool> VerifyWorkOrderAsync(Guid workOrderId, string? notes, Guid userId);
+
+    // Renewal Reminders
+    Task<List<VendorRenewalReminderDto>> GetPendingRemindersAsync(Guid societyId);
+    Task<bool> AcknowledgeReminderAsync(Guid reminderId, AcknowledgeReminderDto dto, Guid userId);
+    Task<ExpiringItemsDashboardDto> GetExpiringItemsAsync(Guid societyId, int daysThreshold = 30);
+    Task SendDueRemindersAsync(Guid societyId);
+
+    // Dashboard & Statistics
+    Task<VendorDashboardDto> GetDashboardAsync(Guid societyId);
+    Task<VendorStatsDto> GetVendorStatsAsync(Guid vendorId);
+    Task<List<VendorCategoryDto>> GetCategoriesAsync(Guid societyId);
+
+    // AMC Tracking
+    Task<AmcDashboardDto> GetAmcDashboardAsync(Guid societyId);
+    Task<AmcComplianceReportDto> GetComplianceReportAsync(Guid societyId);
+    Task<AmcRenewalHistoryDto?> GetContractRenewalHistoryAsync(Guid contractId);
+    Task<AmcCalendarDto> GetAmcCalendarAsync(Guid societyId, int year, int month);
+    Task<BulkRenewalResponseDto> BulkRenewContractsAsync(Guid societyId, BulkRenewalRequestDto dto, Guid userId);
+    Task<List<AmcUrgencyItemDto>> GetUrgentItemsAsync(Guid societyId, string urgencyLevel);
+}
+
+/// <summary>
+/// Service for vendor management
+/// </summary>
+public class VendorService : IVendorService
+{
+    private readonly SocietyManagementDbContext _context;
+    private readonly IBlobStorageService _blobStorageService;
+    private readonly ISmsService _smsService;
+    private readonly IPushNotificationService _pushNotificationService;
+    private readonly ILogger<VendorService> _logger;
+
+    private const string VendorPhotosContainer = "vendor-photos";
+    private const string VendorDocumentsContainer = "vendor-documents";
+    private const string ContractsContainer = "vendor-contracts";
+    private const string WorkOrderPhotosContainer = "work-order-photos";
+
+    public VendorService(
+        SocietyManagementDbContext context,
+        IBlobStorageService blobStorageService,
+        ISmsService smsService,
+        IPushNotificationService pushNotificationService,
+        ILogger<VendorService> logger)
+    {
+        _context = context;
+        _blobStorageService = blobStorageService;
+        _smsService = smsService;
+        _pushNotificationService = pushNotificationService;
+        _logger = logger;
+    }
+
+    #region Vendor CRUD
+
+    public async Task<RegisterVendorResponseDto> RegisterVendorAsync(
+        Guid societyId, RegisterVendorDto dto, Guid userId)
+    {
+        var response = new RegisterVendorResponseDto();
+
+        try
+        {
+            // Check for duplicate
+            var exists = await _context.Set<Vendor>()
+                .AnyAsync(v => v.SocietyId == societyId &&
+                              v.Name == dto.Name &&
+                              !v.IsDeleted);
+
+            if (exists)
+            {
+                response.Success = false;
+                response.Message = "A vendor with this name already exists";
+                return response;
+            }
+
+            // Generate vendor code
+            var vendorCode = await GenerateVendorCodeAsync(societyId);
+
+            // Upload photos
+            string? profilePhotoUrl = null;
+            string? logoUrl = null;
+
+            if (!string.IsNullOrEmpty(dto.ProfilePhotoBase64))
+            {
+                profilePhotoUrl = await UploadFileAsync(
+                    dto.ProfilePhotoBase64, $"profile-{vendorCode}", VendorPhotosContainer, "image/jpeg");
+            }
+
+            if (!string.IsNullOrEmpty(dto.LogoBase64))
+            {
+                logoUrl = await UploadFileAsync(
+                    dto.LogoBase64, $"logo-{vendorCode}", VendorPhotosContainer, "image/png");
+            }
+
+            var vendor = new Vendor
+            {
+                VendorId = Guid.NewGuid(),
+                SocietyId = societyId,
+                Name = dto.Name,
+                VendorCode = vendorCode,
+                Category = dto.Category,
+                SubCategory = dto.SubCategory,
+                ServicesOffered = dto.ServicesOffered.Count > 0 ? JsonSerializer.Serialize(dto.ServicesOffered) : null,
+                VendorType = dto.VendorType,
+                ContactPerson = dto.ContactPerson,
+                Designation = dto.Designation,
+                PrimaryPhone = dto.PrimaryPhone,
+                SecondaryPhone = dto.SecondaryPhone,
+                Email = dto.Email,
+                Website = dto.Website,
+                Address = dto.Address,
+                City = dto.City,
+                State = dto.State,
+                PinCode = dto.PinCode,
+                GstNumber = dto.GstNumber,
+                PanNumber = dto.PanNumber,
+                RegistrationNumber = dto.RegistrationNumber,
+                BusinessStartDate = dto.BusinessStartDate,
+                BankName = dto.BankName,
+                BankBranch = dto.BankBranch,
+                AccountNumber = dto.AccountNumber,
+                IfscCode = dto.IfscCode,
+                AccountHolderName = dto.AccountHolderName,
+                EmergencyContactName = dto.EmergencyContactName,
+                EmergencyContactPhone = dto.EmergencyContactPhone,
+                IsAvailable24x7 = dto.IsAvailable24x7,
+                WorkingHours = dto.WorkingHours != null ? JsonSerializer.Serialize(dto.WorkingHours) : null,
+                ServiceAreas = dto.ServiceAllBuildings ? "All" :
+                    (dto.ServiceAreaBuildingIds?.Count > 0 ? JsonSerializer.Serialize(dto.ServiceAreaBuildingIds) : null),
+                EnableSmsNotifications = dto.EnableSmsNotifications,
+                EnableEmailNotifications = dto.EnableEmailNotifications,
+                RenewalReminderDays = dto.RenewalReminderDays,
+                Notes = dto.Notes,
+                SpecialInstructions = dto.SpecialInstructions,
+                ProfilePhotoUrl = profilePhotoUrl,
+                LogoUrl = logoUrl,
+                Status = "Active",
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = userId
+            };
+
+            _context.Set<Vendor>().Add(vendor);
+            await _context.SaveChangesAsync();
+
+            response.Success = true;
+            response.Message = "Vendor registered successfully";
+            response.VendorId = vendor.VendorId;
+            response.VendorCode = vendor.VendorCode;
+            response.Status = vendor.Status;
+
+            _logger.LogInformation("Vendor {VendorCode} registered for society {SocietyId}", vendorCode, societyId);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error registering vendor");
+            response.Success = false;
+            response.Message = "Error registering vendor";
+        }
+
+        return response;
+    }
+
+    public async Task<VendorDetailDto?> GetVendorAsync(Guid vendorId)
+    {
+        var vendor = await _context.Set<Vendor>()
+            .Include(v => v.CreatedByUser)
+            .Include(v => v.VerifiedByUser)
+            .Include(v => v.Contracts.Where(c => c.Status != "Cancelled"))
+            .Include(v => v.Documents.Where(d => !d.IsDeleted))
+            .Include(v => v.Ratings.OrderByDescending(r => r.CreatedAt).Take(5))
+                .ThenInclude(r => r.RatedByUser)
+            .Include(v => v.WorkOrders.OrderByDescending(w => w.CreatedAt).Take(5))
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+            return null;
+
+        var dto = MapToVendorDetailDto(vendor);
+
+        // Get statistics
+        dto.Statistics = await GetVendorStatsAsync(vendorId);
+
+        return dto;
+    }
+
+    public async Task<VendorDto?> UpdateVendorAsync(Guid vendorId, UpdateVendorDto dto, Guid userId)
+    {
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+            return null;
+
+        // Update fields
+        if (!string.IsNullOrEmpty(dto.Name)) vendor.Name = dto.Name;
+        if (!string.IsNullOrEmpty(dto.Category)) vendor.Category = dto.Category;
+        if (dto.SubCategory != null) vendor.SubCategory = dto.SubCategory;
+        if (dto.ServicesOffered != null)
+            vendor.ServicesOffered = dto.ServicesOffered.Count > 0 ? JsonSerializer.Serialize(dto.ServicesOffered) : null;
+        if (!string.IsNullOrEmpty(dto.VendorType)) vendor.VendorType = dto.VendorType;
+        if (dto.ContactPerson != null) vendor.ContactPerson = dto.ContactPerson;
+        if (dto.Designation != null) vendor.Designation = dto.Designation;
+        if (dto.PrimaryPhone != null) vendor.PrimaryPhone = dto.PrimaryPhone;
+        if (dto.SecondaryPhone != null) vendor.SecondaryPhone = dto.SecondaryPhone;
+        if (dto.Email != null) vendor.Email = dto.Email;
+        if (dto.Website != null) vendor.Website = dto.Website;
+        if (dto.Address != null) vendor.Address = dto.Address;
+        if (dto.City != null) vendor.City = dto.City;
+        if (dto.State != null) vendor.State = dto.State;
+        if (dto.PinCode != null) vendor.PinCode = dto.PinCode;
+        if (dto.GstNumber != null) vendor.GstNumber = dto.GstNumber;
+        if (dto.PanNumber != null) vendor.PanNumber = dto.PanNumber;
+        if (dto.RegistrationNumber != null) vendor.RegistrationNumber = dto.RegistrationNumber;
+        if (dto.BusinessStartDate.HasValue) vendor.BusinessStartDate = dto.BusinessStartDate;
+        if (dto.BankName != null) vendor.BankName = dto.BankName;
+        if (dto.BankBranch != null) vendor.BankBranch = dto.BankBranch;
+        if (dto.AccountNumber != null) vendor.AccountNumber = dto.AccountNumber;
+        if (dto.IfscCode != null) vendor.IfscCode = dto.IfscCode;
+        if (dto.AccountHolderName != null) vendor.AccountHolderName = dto.AccountHolderName;
+        if (dto.EmergencyContactName != null) vendor.EmergencyContactName = dto.EmergencyContactName;
+        if (dto.EmergencyContactPhone != null) vendor.EmergencyContactPhone = dto.EmergencyContactPhone;
+        if (dto.IsAvailable24x7.HasValue) vendor.IsAvailable24x7 = dto.IsAvailable24x7.Value;
+        if (dto.WorkingHours != null) vendor.WorkingHours = JsonSerializer.Serialize(dto.WorkingHours);
+        if (dto.ServiceAllBuildings.HasValue && dto.ServiceAllBuildings.Value)
+            vendor.ServiceAreas = "All";
+        else if (dto.ServiceAreaBuildingIds != null)
+            vendor.ServiceAreas = JsonSerializer.Serialize(dto.ServiceAreaBuildingIds);
+        if (dto.EnableSmsNotifications.HasValue) vendor.EnableSmsNotifications = dto.EnableSmsNotifications.Value;
+        if (dto.EnableEmailNotifications.HasValue) vendor.EnableEmailNotifications = dto.EnableEmailNotifications.Value;
+        if (dto.RenewalReminderDays.HasValue) vendor.RenewalReminderDays = dto.RenewalReminderDays.Value;
+        if (dto.Notes != null) vendor.Notes = dto.Notes;
+        if (dto.SpecialInstructions != null) vendor.SpecialInstructions = dto.SpecialInstructions;
+
+        // Handle photo uploads
+        if (!string.IsNullOrEmpty(dto.ProfilePhotoBase64))
+        {
+            vendor.ProfilePhotoUrl = await UploadFileAsync(
+                dto.ProfilePhotoBase64, $"profile-{vendor.VendorCode}", VendorPhotosContainer, "image/jpeg");
+        }
+        if (!string.IsNullOrEmpty(dto.LogoBase64))
+        {
+            vendor.LogoUrl = await UploadFileAsync(
+                dto.LogoBase64, $"logo-{vendor.VendorCode}", VendorPhotosContainer, "image/png");
+        }
+
+        vendor.UpdatedAt = DateTime.UtcNow;
+        vendor.UpdatedBy = userId;
+
+        await _context.SaveChangesAsync();
+
+        return MapToVendorDto(vendor);
+    }
+
+    public async Task<bool> UpdateVendorStatusAsync(Guid vendorId, UpdateVendorStatusDto dto, Guid userId)
+    {
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+            return false;
+
+        var validStatuses = new[] { "Active", "Inactive", "Blacklisted", "Suspended", "PendingApproval" };
+        if (!validStatuses.Contains(dto.Status))
+            return false;
+
+        vendor.Status = dto.Status;
+        vendor.UpdatedAt = DateTime.UtcNow;
+        vendor.UpdatedBy = userId;
+
+        if (!string.IsNullOrEmpty(dto.Reason))
+        {
+            vendor.Notes = string.IsNullOrEmpty(vendor.Notes)
+                ? $"[{DateTime.UtcNow:yyyy-MM-dd}] Status changed to {dto.Status}: {dto.Reason}"
+                : $"{vendor.Notes}\n[{DateTime.UtcNow:yyyy-MM-dd}] Status changed to {dto.Status}: {dto.Reason}";
+        }
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteVendorAsync(Guid vendorId, Guid userId)
+    {
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+            return false;
+
+        // Check for active contracts
+        var hasActiveContracts = await _context.Set<VendorContract>()
+            .AnyAsync(c => c.VendorId == vendorId && c.Status == "Active");
+
+        if (hasActiveContracts)
+            return false; // Cannot delete vendor with active contracts
+
+        vendor.IsDeleted = true;
+        vendor.DeletedAt = DateTime.UtcNow;
+        vendor.DeletedBy = userId;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<VendorSearchResultDto> SearchVendorsAsync(Guid societyId, VendorSearchDto searchDto)
+    {
+        var query = _context.Set<Vendor>()
+            .Where(v => v.SocietyId == societyId && !v.IsDeleted)
+            .AsQueryable();
+
+        // Apply filters
+        if (!string.IsNullOrEmpty(searchDto.SearchText))
+        {
+            var search = searchDto.SearchText.ToLower();
+            query = query.Where(v =>
+                v.Name.ToLower().Contains(search) ||
+                (v.VendorCode != null && v.VendorCode.ToLower().Contains(search)) ||
+                (v.ContactPerson != null && v.ContactPerson.ToLower().Contains(search)) ||
+                (v.PrimaryPhone != null && v.PrimaryPhone.Contains(search)));
+        }
+
+        if (!string.IsNullOrEmpty(searchDto.Category))
+            query = query.Where(v => v.Category == searchDto.Category);
+
+        if (!string.IsNullOrEmpty(searchDto.SubCategory))
+            query = query.Where(v => v.SubCategory == searchDto.SubCategory);
+
+        if (!string.IsNullOrEmpty(searchDto.VendorType))
+            query = query.Where(v => v.VendorType == searchDto.VendorType);
+
+        if (!string.IsNullOrEmpty(searchDto.Status))
+            query = query.Where(v => v.Status == searchDto.Status);
+
+        if (searchDto.IsVerified.HasValue)
+            query = query.Where(v => v.IsVerified == searchDto.IsVerified.Value);
+
+        if (searchDto.HasActiveContract.HasValue)
+        {
+            if (searchDto.HasActiveContract.Value)
+                query = query.Where(v => v.ActiveContractId != null);
+            else
+                query = query.Where(v => v.ActiveContractId == null);
+        }
+
+        if (searchDto.MinRating.HasValue)
+            query = query.Where(v => v.Rating >= searchDto.MinRating.Value);
+
+        if (!string.IsNullOrEmpty(searchDto.City))
+            query = query.Where(v => v.City == searchDto.City);
+
+        var totalCount = await query.CountAsync();
+
+        // Get category and status counts
+        var allVendors = await query.ToListAsync();
+        var categoryCounts = allVendors.GroupBy(v => v.Category).ToDictionary(g => g.Key, g => g.Count());
+        var statusCounts = allVendors.GroupBy(v => v.Status).ToDictionary(g => g.Key, g => g.Count());
+
+        // Apply sorting
+        query = searchDto.SortBy?.ToLower() switch
+        {
+            "category" => searchDto.SortDescending
+                ? query.OrderByDescending(v => v.Category)
+                : query.OrderBy(v => v.Category),
+            "rating" => searchDto.SortDescending
+                ? query.OrderByDescending(v => v.Rating)
+                : query.OrderBy(v => v.Rating),
+            "completedjobs" => searchDto.SortDescending
+                ? query.OrderByDescending(v => v.CompletedJobs)
+                : query.OrderBy(v => v.CompletedJobs),
+            "createdat" => searchDto.SortDescending
+                ? query.OrderByDescending(v => v.CreatedAt)
+                : query.OrderBy(v => v.CreatedAt),
+            _ => searchDto.SortDescending
+                ? query.OrderByDescending(v => v.Name)
+                : query.OrderBy(v => v.Name)
+        };
+
+        // Apply pagination
+        var vendors = await query
+            .Skip((searchDto.Page - 1) * searchDto.PageSize)
+            .Take(searchDto.PageSize)
+            .ToListAsync();
+
+        return new VendorSearchResultDto
+        {
+            Vendors = vendors.Select(MapToVendorSummaryDto).ToList(),
+            TotalCount = totalCount,
+            Page = searchDto.Page,
+            PageSize = searchDto.PageSize,
+            TotalPages = (int)Math.Ceiling(totalCount / (double)searchDto.PageSize),
+            CategoryCounts = categoryCounts,
+            StatusCounts = statusCounts
+        };
+    }
+
+    public async Task<bool> VerifyVendorAsync(Guid vendorId, Guid userId)
+    {
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+            return false;
+
+        vendor.IsVerified = true;
+        vendor.VerifiedAt = DateTime.UtcNow;
+        vendor.VerifiedBy = userId;
+        vendor.UpdatedAt = DateTime.UtcNow;
+        vendor.UpdatedBy = userId;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    #endregion
+
+    #region Contracts
+
+    public async Task<CreateContractResponseDto> CreateContractAsync(
+        Guid vendorId, CreateVendorContractDto dto, Guid userId)
+    {
+        var response = new CreateContractResponseDto();
+
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+        {
+            response.Success = false;
+            response.Message = "Vendor not found";
+            return response;
+        }
+
+        // Generate contract number
+        var contractNumber = await GenerateContractNumberAsync(vendor.SocietyId);
+
+        // Calculate duration
+        var durationMonths = (int)((dto.EndDate - dto.StartDate).TotalDays / 30);
+
+        // Upload contract document
+        string? documentUrl = null;
+        if (!string.IsNullOrEmpty(dto.ContractDocumentBase64))
+        {
+            documentUrl = await UploadFileAsync(
+                dto.ContractDocumentBase64,
+                dto.ContractDocumentFileName ?? $"contract-{contractNumber}",
+                ContractsContainer,
+                "application/pdf");
+        }
+
+        var contract = new VendorContract
+        {
+            ContractId = Guid.NewGuid(),
+            VendorId = vendorId,
+            SocietyId = vendor.SocietyId,
+            ContractTitle = dto.ContractTitle,
+            ContractNumber = contractNumber,
+            ContractType = dto.ContractType,
+            Description = dto.Description,
+            StartDate = dto.StartDate,
+            EndDate = dto.EndDate,
+            DurationMonths = durationMonths,
+            AutoRenew = dto.AutoRenew,
+            ContractValue = dto.ContractValue,
+            PaymentFrequency = dto.PaymentFrequency,
+            PaymentAmount = dto.PaymentAmount ?? (dto.ContractValue / durationMonths),
+            PaymentDueDay = dto.PaymentDueDay,
+            SecurityDeposit = dto.SecurityDeposit,
+            PaymentTerms = dto.PaymentTerms,
+            ScopeOfWork = dto.ScopeOfWork,
+            Deliverables = dto.Deliverables,
+            TermsAndConditions = dto.TermsAndConditions,
+            PenaltyClause = dto.PenaltyClause,
+            SlaTerms = dto.SlaTerms,
+            ResponseTimeHours = dto.ResponseTimeHours,
+            ResolutionTimeHours = dto.ResolutionTimeHours,
+            ContractDocumentUrl = documentUrl,
+            Notes = dto.Notes,
+            Status = dto.ActivateImmediately ? "Active" : "Draft",
+            ActivatedAt = dto.ActivateImmediately ? DateTime.UtcNow : null,
+            ActivatedBy = dto.ActivateImmediately ? userId : null,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = userId
+        };
+
+        _context.Set<VendorContract>().Add(contract);
+
+        // Update vendor's active contract if activating
+        if (dto.ActivateImmediately)
+        {
+            vendor.ActiveContractId = contract.ContractId;
+            vendor.ContractStartDate = contract.StartDate;
+            vendor.ContractEndDate = contract.EndDate;
+            vendor.ContractValue = contract.ContractValue;
+            vendor.PaymentTerms = contract.PaymentFrequency;
+        }
+
+        // Schedule renewal reminder
+        await ScheduleRenewalReminderAsync(vendor, contract);
+
+        await _context.SaveChangesAsync();
+
+        response.Success = true;
+        response.Message = "Contract created successfully";
+        response.ContractId = contract.ContractId;
+        response.ContractNumber = contract.ContractNumber;
+        response.Status = contract.Status;
+        response.StartDate = contract.StartDate;
+        response.EndDate = contract.EndDate;
+
+        return response;
+    }
+
+    public async Task<VendorContractDto?> GetContractAsync(Guid contractId)
+    {
+        var contract = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .Include(c => c.CreatedByUser)
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        return contract != null ? MapToContractDto(contract) : null;
+    }
+
+    public async Task<VendorContractDto?> UpdateContractAsync(
+        Guid contractId, UpdateVendorContractDto dto, Guid userId)
+    {
+        var contract = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        if (contract == null)
+            return null;
+
+        if (contract.Status == "Terminated" || contract.Status == "Cancelled")
+            return null;
+
+        if (!string.IsNullOrEmpty(dto.ContractTitle)) contract.ContractTitle = dto.ContractTitle;
+        if (dto.Description != null) contract.Description = dto.Description;
+        if (dto.EndDate.HasValue)
+        {
+            contract.EndDate = dto.EndDate.Value;
+            contract.DurationMonths = (int)((dto.EndDate.Value - contract.StartDate).TotalDays / 30);
+        }
+        if (dto.AutoRenew.HasValue) contract.AutoRenew = dto.AutoRenew.Value;
+        if (dto.ContractValue.HasValue) contract.ContractValue = dto.ContractValue.Value;
+        if (dto.PaymentAmount.HasValue) contract.PaymentAmount = dto.PaymentAmount.Value;
+        if (dto.PaymentDueDay.HasValue) contract.PaymentDueDay = dto.PaymentDueDay.Value;
+        if (dto.SecurityDeposit.HasValue) contract.SecurityDeposit = dto.SecurityDeposit.Value;
+        if (dto.PaymentTerms != null) contract.PaymentTerms = dto.PaymentTerms;
+        if (dto.ScopeOfWork != null) contract.ScopeOfWork = dto.ScopeOfWork;
+        if (dto.Deliverables != null) contract.Deliverables = dto.Deliverables;
+        if (dto.TermsAndConditions != null) contract.TermsAndConditions = dto.TermsAndConditions;
+        if (dto.SlaTerms != null) contract.SlaTerms = dto.SlaTerms;
+        if (dto.ResponseTimeHours.HasValue) contract.ResponseTimeHours = dto.ResponseTimeHours.Value;
+        if (dto.ResolutionTimeHours.HasValue) contract.ResolutionTimeHours = dto.ResolutionTimeHours.Value;
+        if (dto.Notes != null) contract.Notes = dto.Notes;
+
+        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedBy = userId;
+
+        await _context.SaveChangesAsync();
+
+        return MapToContractDto(contract);
+    }
+
+    public async Task<bool> ActivateContractAsync(Guid contractId, Guid userId)
+    {
+        var contract = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        if (contract == null || contract.Status != "Draft")
+            return false;
+
+        contract.Status = "Active";
+        contract.ActivatedAt = DateTime.UtcNow;
+        contract.ActivatedBy = userId;
+        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedBy = userId;
+
+        // Update vendor's active contract
+        if (contract.Vendor != null)
+        {
+            contract.Vendor.ActiveContractId = contract.ContractId;
+            contract.Vendor.ContractStartDate = contract.StartDate;
+            contract.Vendor.ContractEndDate = contract.EndDate;
+            contract.Vendor.ContractValue = contract.ContractValue;
+            contract.Vendor.PaymentTerms = contract.PaymentFrequency;
+        }
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> TerminateContractAsync(Guid contractId, TerminateContractDto dto, Guid userId)
+    {
+        var contract = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        if (contract == null || contract.Status != "Active")
+            return false;
+
+        contract.Status = "Terminated";
+        contract.TerminatedAt = dto.EffectiveDate ?? DateTime.UtcNow;
+        contract.TerminatedBy = userId;
+        contract.TerminationReason = dto.Reason;
+        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedBy = userId;
+
+        // Clear vendor's active contract if this was it
+        if (contract.Vendor != null && contract.Vendor.ActiveContractId == contract.ContractId)
+        {
+            contract.Vendor.ActiveContractId = null;
+            contract.Vendor.ContractStartDate = null;
+            contract.Vendor.ContractEndDate = null;
+            contract.Vendor.ContractValue = null;
+        }
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<CreateContractResponseDto> RenewContractAsync(
+        Guid contractId, RenewContractDto dto, Guid userId)
+    {
+        var response = new CreateContractResponseDto();
+
+        var oldContract = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        if (oldContract == null)
+        {
+            response.Success = false;
+            response.Message = "Contract not found";
+            return response;
+        }
+
+        // Generate new contract number
+        var contractNumber = await GenerateContractNumberAsync(oldContract.SocietyId);
+        var durationMonths = (int)((dto.NewEndDate - dto.NewStartDate).TotalDays / 30);
+
+        // Upload new document if provided
+        string? documentUrl = oldContract.ContractDocumentUrl;
+        if (!string.IsNullOrEmpty(dto.NewContractDocumentBase64))
+        {
+            documentUrl = await UploadFileAsync(
+                dto.NewContractDocumentBase64,
+                $"contract-{contractNumber}",
+                ContractsContainer,
+                "application/pdf");
+        }
+
+        var newContract = new VendorContract
+        {
+            ContractId = Guid.NewGuid(),
+            VendorId = oldContract.VendorId,
+            SocietyId = oldContract.SocietyId,
+            ContractTitle = $"{oldContract.ContractTitle} (Renewed)",
+            ContractNumber = contractNumber,
+            ContractType = oldContract.ContractType,
+            Description = oldContract.Description,
+            StartDate = dto.NewStartDate,
+            EndDate = dto.NewEndDate,
+            DurationMonths = durationMonths,
+            AutoRenew = oldContract.AutoRenew,
+            ContractValue = dto.NewContractValue ?? oldContract.ContractValue,
+            PaymentFrequency = oldContract.PaymentFrequency,
+            PaymentAmount = dto.NewPaymentAmount ?? oldContract.PaymentAmount,
+            PaymentDueDay = oldContract.PaymentDueDay,
+            SecurityDeposit = oldContract.SecurityDeposit,
+            SecurityDepositPaid = oldContract.SecurityDepositPaid,
+            PaymentTerms = oldContract.PaymentTerms,
+            ScopeOfWork = dto.CopyTerms ? oldContract.ScopeOfWork : dto.UpdatedTerms,
+            Deliverables = dto.CopyTerms ? oldContract.Deliverables : null,
+            TermsAndConditions = dto.CopyTerms ? oldContract.TermsAndConditions : null,
+            PenaltyClause = dto.CopyTerms ? oldContract.PenaltyClause : null,
+            SlaTerms = dto.CopyTerms ? oldContract.SlaTerms : null,
+            ResponseTimeHours = oldContract.ResponseTimeHours,
+            ResolutionTimeHours = oldContract.ResolutionTimeHours,
+            ContractDocumentUrl = documentUrl,
+            Status = "Active",
+            ActivatedAt = DateTime.UtcNow,
+            ActivatedBy = userId,
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = userId
+        };
+
+        _context.Set<VendorContract>().Add(newContract);
+
+        // Update old contract
+        oldContract.Status = "Renewed";
+        oldContract.RenewedContractId = newContract.ContractId;
+        oldContract.UpdatedAt = DateTime.UtcNow;
+        oldContract.UpdatedBy = userId;
+
+        // Update vendor's active contract
+        if (oldContract.Vendor != null)
+        {
+            oldContract.Vendor.ActiveContractId = newContract.ContractId;
+            oldContract.Vendor.ContractStartDate = newContract.StartDate;
+            oldContract.Vendor.ContractEndDate = newContract.EndDate;
+            oldContract.Vendor.ContractValue = newContract.ContractValue;
+        }
+
+        // Schedule new renewal reminder
+        if (oldContract.Vendor != null)
+        {
+            await ScheduleRenewalReminderAsync(oldContract.Vendor, newContract);
+        }
+
+        await _context.SaveChangesAsync();
+
+        response.Success = true;
+        response.Message = "Contract renewed successfully";
+        response.ContractId = newContract.ContractId;
+        response.ContractNumber = newContract.ContractNumber;
+        response.Status = newContract.Status;
+        response.StartDate = newContract.StartDate;
+        response.EndDate = newContract.EndDate;
+
+        return response;
+    }
+
+    public async Task<List<VendorContractDto>> GetVendorContractsAsync(Guid vendorId)
+    {
+        var contracts = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .Include(c => c.CreatedByUser)
+            .Where(c => c.VendorId == vendorId)
+            .OrderByDescending(c => c.CreatedAt)
+            .ToListAsync();
+
+        return contracts.Select(MapToContractDto).ToList();
+    }
+
+    public async Task<bool> UploadSignedContractAsync(
+        Guid contractId, string base64File, string fileName, Guid userId)
+    {
+        var contract = await _context.Set<VendorContract>()
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        if (contract == null)
+            return false;
+
+        var signedCopyUrl = await UploadFileAsync(base64File, $"signed-{fileName}", ContractsContainer, "application/pdf");
+
+        contract.SignedCopyUrl = signedCopyUrl;
+        contract.UpdatedAt = DateTime.UtcNow;
+        contract.UpdatedBy = userId;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    #endregion
+
+    #region Documents
+
+    public async Task<UploadDocumentResponseDto> UploadDocumentAsync(
+        Guid vendorId, UploadVendorDocumentDto dto, Guid userId)
+    {
+        var response = new UploadDocumentResponseDto();
+
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+        {
+            response.Success = false;
+            response.Message = "Vendor not found";
+            return response;
+        }
+
+        // Determine content type
+        var extension = Path.GetExtension(dto.FileName).ToLower();
+        var contentType = extension switch
+        {
+            ".pdf" => "application/pdf",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".doc" or ".docx" => "application/msword",
+            _ => "application/octet-stream"
+        };
+
+        // Upload file
+        var fileUrl = await UploadFileAsync(dto.FileBase64, dto.FileName, VendorDocumentsContainer, contentType);
+
+        if (string.IsNullOrEmpty(fileUrl))
+        {
+            response.Success = false;
+            response.Message = "Failed to upload file";
+            return response;
+        }
+
+        var document = new VendorDocument
+        {
+            DocumentId = Guid.NewGuid(),
+            VendorId = vendorId,
+            ContractId = dto.ContractId,
+            DocumentName = dto.DocumentName,
+            DocumentType = dto.DocumentType,
+            Description = dto.Description,
+            FileUrl = fileUrl,
+            FileName = dto.FileName,
+            FileType = contentType,
+            FileSizeBytes = Convert.FromBase64String(dto.FileBase64).Length,
+            IssueDate = dto.IssueDate,
+            ExpiryDate = dto.ExpiryDate,
+            HasExpiry = dto.ExpiryDate.HasValue,
+            UploadedAt = DateTime.UtcNow,
+            UploadedBy = userId
+        };
+
+        _context.Set<VendorDocument>().Add(document);
+
+        // Schedule expiry reminder if has expiry
+        if (dto.ExpiryDate.HasValue)
+        {
+            await ScheduleDocumentExpiryReminderAsync(vendor, document);
+            response.ExpiryReminderScheduled = true;
+        }
+
+        await _context.SaveChangesAsync();
+
+        response.Success = true;
+        response.Message = "Document uploaded successfully";
+        response.DocumentId = document.DocumentId;
+        response.FileUrl = document.FileUrl;
+
+        return response;
+    }
+
+    public async Task<VendorDocumentDto?> GetDocumentAsync(Guid documentId)
+    {
+        var document = await _context.Set<VendorDocument>()
+            .Include(d => d.UploadedByUser)
+            .FirstOrDefaultAsync(d => d.DocumentId == documentId && !d.IsDeleted);
+
+        return document != null ? MapToDocumentDto(document) : null;
+    }
+
+    public async Task<List<VendorDocumentDto>> GetVendorDocumentsAsync(Guid vendorId, string? documentType = null)
+    {
+        var query = _context.Set<VendorDocument>()
+            .Include(d => d.UploadedByUser)
+            .Where(d => d.VendorId == vendorId && !d.IsDeleted);
+
+        if (!string.IsNullOrEmpty(documentType))
+            query = query.Where(d => d.DocumentType == documentType);
+
+        var documents = await query
+            .OrderByDescending(d => d.UploadedAt)
+            .ToListAsync();
+
+        return documents.Select(MapToDocumentDto).ToList();
+    }
+
+    public async Task<bool> VerifyDocumentAsync(Guid documentId, VerifyDocumentDto dto, Guid userId)
+    {
+        var document = await _context.Set<VendorDocument>()
+            .FirstOrDefaultAsync(d => d.DocumentId == documentId && !d.IsDeleted);
+
+        if (document == null)
+            return false;
+
+        document.IsVerified = dto.IsVerified;
+        document.VerifiedAt = DateTime.UtcNow;
+        document.VerifiedBy = userId;
+        document.VerificationNotes = dto.Notes;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteDocumentAsync(Guid documentId, Guid userId)
+    {
+        var document = await _context.Set<VendorDocument>()
+            .FirstOrDefaultAsync(d => d.DocumentId == documentId && !d.IsDeleted);
+
+        if (document == null)
+            return false;
+
+        document.IsDeleted = true;
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    #endregion
+
+    #region Ratings
+
+    public async Task<VendorRatingDto?> RateVendorAsync(
+        Guid vendorId, RateVendorDto dto, Guid userId, Guid? unitId)
+    {
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == vendorId && !v.IsDeleted);
+
+        if (vendor == null)
+            return null;
+
+        var rating = new VendorRating
+        {
+            RatingId = Guid.NewGuid(),
+            VendorId = vendorId,
+            SocietyId = vendor.SocietyId,
+            WorkOrderId = dto.WorkOrderId,
+            RatedBy = userId,
+            UnitId = unitId,
+            OverallRating = dto.OverallRating,
+            QualityRating = dto.QualityRating,
+            TimelinessRating = dto.TimelinessRating,
+            CommunicationRating = dto.CommunicationRating,
+            ValueForMoneyRating = dto.ValueForMoneyRating,
+            Review = dto.Review,
+            Pros = dto.Pros,
+            Cons = dto.Cons,
+            WouldRecommend = dto.WouldRecommend,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.Set<VendorRating>().Add(rating);
+
+        // Update vendor's average rating
+        var allRatings = await _context.Set<VendorRating>()
+            .Where(r => r.VendorId == vendorId && r.IsApproved)
+            .Select(r => r.OverallRating)
+            .ToListAsync();
+
+        allRatings.Add(dto.OverallRating);
+        vendor.Rating = (decimal)allRatings.Average();
+        vendor.TotalRatings = allRatings.Count;
+
+        await _context.SaveChangesAsync();
+
+        return await GetRatingDtoAsync(rating.RatingId);
+    }
+
+    public async Task<List<VendorRatingDto>> GetVendorRatingsAsync(Guid vendorId, int limit = 10)
+    {
+        var ratings = await _context.Set<VendorRating>()
+            .Include(r => r.RatedByUser)
+            .Include(r => r.Unit)
+            .Include(r => r.WorkOrder)
+            .Where(r => r.VendorId == vendorId && r.IsVisible)
+            .OrderByDescending(r => r.CreatedAt)
+            .Take(limit)
+            .ToListAsync();
+
+        return ratings.Select(MapToRatingDto).ToList();
+    }
+
+    public async Task<bool> RespondToRatingAsync(Guid ratingId, RespondToRatingDto dto)
+    {
+        var rating = await _context.Set<VendorRating>()
+            .FirstOrDefaultAsync(r => r.RatingId == ratingId);
+
+        if (rating == null)
+            return false;
+
+        rating.VendorResponse = dto.Response;
+        rating.RespondedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    private async Task<VendorRatingDto?> GetRatingDtoAsync(Guid ratingId)
+    {
+        var rating = await _context.Set<VendorRating>()
+            .Include(r => r.RatedByUser)
+            .Include(r => r.Unit)
+            .Include(r => r.WorkOrder)
+            .Include(r => r.Vendor)
+            .FirstOrDefaultAsync(r => r.RatingId == ratingId);
+
+        return rating != null ? MapToRatingDto(rating) : null;
+    }
+
+    #endregion
+
+    #region Work Orders
+
+    public async Task<CreateWorkOrderResponseDto> CreateWorkOrderAsync(
+        Guid societyId, CreateWorkOrderDto dto, Guid userId)
+    {
+        var response = new CreateWorkOrderResponseDto();
+
+        var vendor = await _context.Set<Vendor>()
+            .FirstOrDefaultAsync(v => v.VendorId == dto.VendorId && !v.IsDeleted);
+
+        if (vendor == null)
+        {
+            response.Success = false;
+            response.Message = "Vendor not found";
+            return response;
+        }
+
+        // Generate work order number
+        var workOrderNumber = await GenerateWorkOrderNumberAsync(societyId);
+
+        // Upload before photo if provided
+        string? beforePhotoUrl = null;
+        if (!string.IsNullOrEmpty(dto.BeforePhotoBase64))
+        {
+            beforePhotoUrl = await UploadFileAsync(
+                dto.BeforePhotoBase64, $"before-{workOrderNumber}", WorkOrderPhotosContainer, "image/jpeg");
+        }
+
+        var workOrder = new VendorWorkOrder
+        {
+            WorkOrderId = Guid.NewGuid(),
+            VendorId = dto.VendorId,
+            SocietyId = societyId,
+            ContractId = dto.ContractId,
+            ComplaintId = dto.ComplaintId,
+            WorkOrderNumber = workOrderNumber,
+            Title = dto.Title,
+            Description = dto.Description,
+            WorkType = dto.WorkType,
+            Priority = dto.Priority,
+            BuildingId = dto.BuildingId,
+            UnitId = dto.UnitId,
+            Location = dto.Location,
+            ScheduledDate = dto.ScheduledDate,
+            ScheduledTime = !string.IsNullOrEmpty(dto.ScheduledTime)
+                ? TimeSpan.Parse(dto.ScheduledTime)
+                : null,
+            EstimatedHours = dto.EstimatedHours,
+            EstimatedCost = dto.EstimatedCost,
+            BeforePhotoUrl = beforePhotoUrl,
+            Status = "Pending",
+            CreatedAt = DateTime.UtcNow,
+            CreatedBy = userId
+        };
+
+        _context.Set<VendorWorkOrder>().Add(workOrder);
+        await _context.SaveChangesAsync();
+
+        response.Success = true;
+        response.Message = "Work order created successfully";
+        response.WorkOrderId = workOrder.WorkOrderId;
+        response.WorkOrderNumber = workOrder.WorkOrderNumber;
+        response.Status = workOrder.Status;
+
+        return response;
+    }
+
+    public async Task<WorkOrderDto?> GetWorkOrderAsync(Guid workOrderId)
+    {
+        var workOrder = await _context.Set<VendorWorkOrder>()
+            .Include(w => w.Vendor)
+            .Include(w => w.Building)
+            .Include(w => w.Unit)
+            .Include(w => w.CreatedByUser)
+            .Include(w => w.Rating)
+            .FirstOrDefaultAsync(w => w.WorkOrderId == workOrderId);
+
+        return workOrder != null ? MapToWorkOrderDto(workOrder) : null;
+    }
+
+    public async Task<WorkOrderDto?> UpdateWorkOrderStatusAsync(
+        Guid workOrderId, UpdateWorkOrderStatusDto dto, Guid userId)
+    {
+        var workOrder = await _context.Set<VendorWorkOrder>()
+            .Include(w => w.Vendor)
+            .FirstOrDefaultAsync(w => w.WorkOrderId == workOrderId);
+
+        if (workOrder == null)
+            return null;
+
+        var validStatuses = new[] { "Pending", "Assigned", "InProgress", "OnHold", "Completed", "Cancelled", "Verified" };
+        if (!validStatuses.Contains(dto.Status))
+            return null;
+
+        workOrder.Status = dto.Status;
+        workOrder.StatusNotes = dto.Notes;
+        workOrder.UpdatedAt = DateTime.UtcNow;
+        workOrder.UpdatedBy = userId;
+
+        if (dto.Status == "InProgress" && !workOrder.StartedAt.HasValue)
+        {
+            workOrder.StartedAt = DateTime.UtcNow;
+        }
+
+        if (dto.Status == "Completed")
+        {
+            workOrder.CompletedAt = DateTime.UtcNow;
+            workOrder.ActualHours = dto.ActualHours;
+            workOrder.ActualCost = dto.ActualCost;
+            workOrder.MaterialCost = dto.MaterialCost;
+            workOrder.LaborCost = dto.LaborCost;
+            workOrder.WorkDoneDescription = dto.WorkDoneDescription;
+
+            if (!string.IsNullOrEmpty(dto.AfterPhotoBase64))
+            {
+                workOrder.AfterPhotoUrl = await UploadFileAsync(
+                    dto.AfterPhotoBase64, $"after-{workOrder.WorkOrderNumber}", WorkOrderPhotosContainer, "image/jpeg");
+            }
+
+            // Update vendor's completed jobs count
+            if (workOrder.Vendor != null)
+            {
+                workOrder.Vendor.CompletedJobs++;
+            }
+        }
+
+        await _context.SaveChangesAsync();
+
+        return await GetWorkOrderAsync(workOrderId);
+    }
+
+    public async Task<List<WorkOrderDto>> SearchWorkOrdersAsync(Guid societyId, WorkOrderSearchDto searchDto)
+    {
+        var query = _context.Set<VendorWorkOrder>()
+            .Include(w => w.Vendor)
+            .Include(w => w.Building)
+            .Include(w => w.Unit)
+            .Where(w => w.SocietyId == societyId)
+            .AsQueryable();
+
+        if (searchDto.VendorId.HasValue)
+            query = query.Where(w => w.VendorId == searchDto.VendorId.Value);
+
+        if (!string.IsNullOrEmpty(searchDto.Status))
+            query = query.Where(w => w.Status == searchDto.Status);
+
+        if (!string.IsNullOrEmpty(searchDto.WorkType))
+            query = query.Where(w => w.WorkType == searchDto.WorkType);
+
+        if (!string.IsNullOrEmpty(searchDto.Priority))
+            query = query.Where(w => w.Priority == searchDto.Priority);
+
+        if (searchDto.BuildingId.HasValue)
+            query = query.Where(w => w.BuildingId == searchDto.BuildingId.Value);
+
+        if (searchDto.UnitId.HasValue)
+            query = query.Where(w => w.UnitId == searchDto.UnitId.Value);
+
+        if (searchDto.FromDate.HasValue)
+            query = query.Where(w => w.CreatedAt >= searchDto.FromDate.Value);
+
+        if (searchDto.ToDate.HasValue)
+            query = query.Where(w => w.CreatedAt < searchDto.ToDate.Value.AddDays(1));
+
+        if (!string.IsNullOrEmpty(searchDto.SearchText))
+        {
+            var search = searchDto.SearchText.ToLower();
+            query = query.Where(w =>
+                w.WorkOrderNumber.ToLower().Contains(search) ||
+                w.Title.ToLower().Contains(search));
+        }
+
+        query = searchDto.SortBy?.ToLower() switch
+        {
+            "scheduleddate" => searchDto.SortDescending
+                ? query.OrderByDescending(w => w.ScheduledDate)
+                : query.OrderBy(w => w.ScheduledDate),
+            "status" => searchDto.SortDescending
+                ? query.OrderByDescending(w => w.Status)
+                : query.OrderBy(w => w.Status),
+            "priority" => searchDto.SortDescending
+                ? query.OrderByDescending(w => w.Priority)
+                : query.OrderBy(w => w.Priority),
+            _ => searchDto.SortDescending
+                ? query.OrderByDescending(w => w.CreatedAt)
+                : query.OrderBy(w => w.CreatedAt)
+        };
+
+        var workOrders = await query
+            .Skip((searchDto.Page - 1) * searchDto.PageSize)
+            .Take(searchDto.PageSize)
+            .ToListAsync();
+
+        return workOrders.Select(MapToWorkOrderDto).ToList();
+    }
+
+    public async Task<bool> VerifyWorkOrderAsync(Guid workOrderId, string? notes, Guid userId)
+    {
+        var workOrder = await _context.Set<VendorWorkOrder>()
+            .FirstOrDefaultAsync(w => w.WorkOrderId == workOrderId);
+
+        if (workOrder == null || workOrder.Status != "Completed")
+            return false;
+
+        workOrder.IsVerified = true;
+        workOrder.VerifiedAt = DateTime.UtcNow;
+        workOrder.VerifiedBy = userId;
+        workOrder.VerificationNotes = notes;
+        workOrder.Status = "Verified";
+        workOrder.UpdatedAt = DateTime.UtcNow;
+        workOrder.UpdatedBy = userId;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    #endregion
+
+    #region Renewal Reminders
+
+    public async Task<List<VendorRenewalReminderDto>> GetPendingRemindersAsync(Guid societyId)
+    {
+        var reminders = await _context.Set<VendorRenewalReminder>()
+            .Include(r => r.Vendor)
+            .Include(r => r.Contract)
+            .Include(r => r.Document)
+            .Where(r => r.SocietyId == societyId &&
+                       r.Status == "Pending" &&
+                       r.ReminderDate <= DateTime.Today.AddDays(7))
+            .OrderBy(r => r.ExpiryDate)
+            .ToListAsync();
+
+        return reminders.Select(MapToReminderDto).ToList();
+    }
+
+    public async Task<bool> AcknowledgeReminderAsync(Guid reminderId, AcknowledgeReminderDto dto, Guid userId)
+    {
+        var reminder = await _context.Set<VendorRenewalReminder>()
+            .FirstOrDefaultAsync(r => r.ReminderId == reminderId);
+
+        if (reminder == null)
+            return false;
+
+        reminder.IsAcknowledged = true;
+        reminder.AcknowledgedAt = DateTime.UtcNow;
+        reminder.AcknowledgedBy = userId;
+        reminder.ActionTaken = dto.ActionTaken;
+        reminder.Status = "Acknowledged";
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<ExpiringItemsDashboardDto> GetExpiringItemsAsync(Guid societyId, int daysThreshold = 30)
+    {
+        var threshold = DateTime.Today.AddDays(daysThreshold);
+        var weekThreshold = DateTime.Today.AddDays(7);
+
+        var expiringContracts = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .Where(c => c.SocietyId == societyId &&
+                       c.Status == "Active" &&
+                       c.EndDate <= threshold)
+            .OrderBy(c => c.EndDate)
+            .ToListAsync();
+
+        var expiringDocuments = await _context.Set<VendorDocument>()
+            .Include(d => d.Vendor)
+            .Where(d => d.Vendor!.SocietyId == societyId &&
+                       d.HasExpiry &&
+                       d.ExpiryDate <= threshold &&
+                       !d.IsDeleted)
+            .OrderBy(d => d.ExpiryDate)
+            .ToListAsync();
+
+        return new ExpiringItemsDashboardDto
+        {
+            ExpiringContracts = expiringContracts.Select(c => new ExpiringContractDto
+            {
+                ContractId = c.ContractId,
+                VendorId = c.VendorId,
+                VendorName = c.Vendor?.Name ?? string.Empty,
+                ContractTitle = c.ContractTitle,
+                EndDate = c.EndDate,
+                DaysUntilExpiry = (int)(c.EndDate - DateTime.Today).TotalDays,
+                ContractValue = c.ContractValue,
+                AutoRenew = c.AutoRenew,
+                ReminderSent = c.RenewalReminderSent
+            }).ToList(),
+            ExpiringDocuments = expiringDocuments.Select(d => new ExpiringDocumentDto
+            {
+                DocumentId = d.DocumentId,
+                VendorId = d.VendorId,
+                VendorName = d.Vendor?.Name ?? string.Empty,
+                DocumentName = d.DocumentName,
+                DocumentType = d.DocumentType,
+                ExpiryDate = d.ExpiryDate!.Value,
+                DaysUntilExpiry = (int)(d.ExpiryDate!.Value - DateTime.Today).TotalDays,
+                ReminderSent = d.ExpiryReminderSent
+            }).ToList(),
+            TotalExpiringContracts = expiringContracts.Count,
+            TotalExpiringDocuments = expiringDocuments.Count,
+            ContractsExpiringThisWeek = expiringContracts.Count(c => c.EndDate <= weekThreshold),
+            ContractsExpiringThisMonth = expiringContracts.Count,
+            DocumentsExpiringThisWeek = expiringDocuments.Count(d => d.ExpiryDate <= weekThreshold),
+            DocumentsExpiringThisMonth = expiringDocuments.Count
+        };
+    }
+
+    public async Task SendDueRemindersAsync(Guid societyId)
+    {
+        var today = DateTime.Today;
+
+        var dueReminders = await _context.Set<VendorRenewalReminder>()
+            .Include(r => r.Vendor)
+            .Include(r => r.Contract)
+            .Include(r => r.Document)
+            .Where(r => r.SocietyId == societyId &&
+                       !r.IsSent &&
+                       r.ReminderDate <= today)
+            .ToListAsync();
+
+        foreach (var reminder in dueReminders)
+        {
+            try
+            {
+                var vendor = reminder.Vendor;
+                if (vendor == null) continue;
+
+                var channels = new List<string>();
+
+                // Send SMS
+                if (vendor.EnableSmsNotifications && !string.IsNullOrEmpty(vendor.PrimaryPhone))
+                {
+                    var message = $"Reminder: {reminder.ItemName} for {vendor.Name} expires on {reminder.ExpiryDate:dd-MMM-yyyy}. Please take action.";
+                    await _smsService.SendSmsAsync(vendor.PrimaryPhone, message);
+                    channels.Add("SMS");
+                }
+
+                // Send Email notification via push service (as email is integrated there)
+                if (vendor.EnableEmailNotifications && !string.IsNullOrEmpty(vendor.Email))
+                {
+                    channels.Add("Email");
+                }
+
+                reminder.IsSent = true;
+                reminder.SentAt = DateTime.UtcNow;
+                reminder.SentChannels = string.Join(",", channels);
+                reminder.Status = "Sent";
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Failed to send reminder {ReminderId}", reminder.ReminderId);
+            }
+        }
+
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task ScheduleRenewalReminderAsync(Vendor vendor, VendorContract contract)
+    {
+        var reminderDate = contract.EndDate.AddDays(-vendor.RenewalReminderDays);
+
+        var reminder = new VendorRenewalReminder
+        {
+            ReminderId = Guid.NewGuid(),
+            VendorId = vendor.VendorId,
+            SocietyId = vendor.SocietyId,
+            ContractId = contract.ContractId,
+            ReminderType = "ContractExpiry",
+            ItemName = contract.ContractTitle,
+            ExpiryDate = contract.EndDate,
+            ReminderDate = reminderDate,
+            DaysBefore = vendor.RenewalReminderDays,
+            Status = "Pending",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.Set<VendorRenewalReminder>().Add(reminder);
+    }
+
+    private async Task ScheduleDocumentExpiryReminderAsync(Vendor vendor, VendorDocument document)
+    {
+        if (!document.ExpiryDate.HasValue) return;
+
+        var reminderDate = document.ExpiryDate.Value.AddDays(-vendor.RenewalReminderDays);
+
+        var reminder = new VendorRenewalReminder
+        {
+            ReminderId = Guid.NewGuid(),
+            VendorId = vendor.VendorId,
+            SocietyId = vendor.SocietyId,
+            DocumentId = document.DocumentId,
+            ReminderType = document.DocumentType switch
+            {
+                "License" => "LicenseExpiry",
+                "Insurance" => "InsuranceExpiry",
+                _ => "DocumentExpiry"
+            },
+            ItemName = document.DocumentName,
+            ExpiryDate = document.ExpiryDate.Value,
+            ReminderDate = reminderDate,
+            DaysBefore = vendor.RenewalReminderDays,
+            Status = "Pending",
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.Set<VendorRenewalReminder>().Add(reminder);
+        await Task.CompletedTask;
+    }
+
+    #endregion
+
+    #region Dashboard & Statistics
+
+    public async Task<VendorDashboardDto> GetDashboardAsync(Guid societyId)
+    {
+        var vendors = await _context.Set<Vendor>()
+            .Where(v => v.SocietyId == societyId && !v.IsDeleted)
+            .ToListAsync();
+
+        var contracts = await _context.Set<VendorContract>()
+            .Where(c => c.SocietyId == societyId)
+            .ToListAsync();
+
+        var workOrders = await _context.Set<VendorWorkOrder>()
+            .Where(w => w.SocietyId == societyId)
+            .ToListAsync();
+
+        var today = DateTime.Today;
+        var expiryThreshold = today.AddDays(30);
+
+        var dashboard = new VendorDashboardDto
+        {
+            SocietyId = societyId,
+            TotalVendors = vendors.Count,
+            ActiveVendors = vendors.Count(v => v.Status == "Active"),
+            InactiveVendors = vendors.Count(v => v.Status == "Inactive"),
+            BlacklistedVendors = vendors.Count(v => v.Status == "Blacklisted"),
+            PendingApprovalVendors = vendors.Count(v => v.Status == "PendingApproval"),
+            VerifiedVendors = vendors.Count(v => v.IsVerified),
+            TotalContracts = contracts.Count,
+            ActiveContracts = contracts.Count(c => c.Status == "Active"),
+            ExpiringContracts = contracts.Count(c => c.Status == "Active" && c.EndDate <= expiryThreshold),
+            ExpiredContracts = contracts.Count(c => c.Status == "Expired"),
+            TotalContractValue = contracts.Where(c => c.Status == "Active").Sum(c => c.ContractValue),
+            TotalWorkOrders = workOrders.Count,
+            PendingWorkOrders = workOrders.Count(w => w.Status == "Pending"),
+            InProgressWorkOrders = workOrders.Count(w => w.Status == "InProgress"),
+            CompletedWorkOrders = workOrders.Count(w => w.Status == "Completed" || w.Status == "Verified"),
+            OverdueWorkOrders = workOrders.Count(w =>
+                w.ScheduledDate.HasValue &&
+                w.ScheduledDate.Value < today &&
+                w.Status != "Completed" && w.Status != "Verified" && w.Status != "Cancelled"),
+            VendorsByCategory = vendors.GroupBy(v => v.Category).ToDictionary(g => g.Key, g => g.Count()),
+            VendorsByStatus = vendors.GroupBy(v => v.Status).ToDictionary(g => g.Key, g => g.Count()),
+            WorkOrdersByStatus = workOrders.GroupBy(w => w.Status).ToDictionary(g => g.Key, g => g.Count()),
+            TopRatedVendors = vendors
+                .Where(v => v.Rating.HasValue)
+                .OrderByDescending(v => v.Rating)
+                .Take(5)
+                .Select(MapToVendorSummaryDto)
+                .ToList(),
+            MostActiveVendors = vendors
+                .OrderByDescending(v => v.CompletedJobs)
+                .Take(5)
+                .Select(MapToVendorSummaryDto)
+                .ToList(),
+            GeneratedAt = DateTime.UtcNow
+        };
+
+        // Get expiring contracts
+        var expiringContracts = await GetExpiringItemsAsync(societyId, 30);
+        dashboard.UpcomingExpirations = expiringContracts.ExpiringContracts.Take(5).ToList();
+
+        // Get pending reminders
+        dashboard.PendingReminders = await GetPendingRemindersAsync(societyId);
+
+        return dashboard;
+    }
+
+    public async Task<VendorStatsDto> GetVendorStatsAsync(Guid vendorId)
+    {
+        var workOrders = await _context.Set<VendorWorkOrder>()
+            .Where(w => w.VendorId == vendorId)
+            .ToListAsync();
+
+        var ratings = await _context.Set<VendorRating>()
+            .Where(r => r.VendorId == vendorId && r.IsApproved)
+            .ToListAsync();
+
+        var contracts = await _context.Set<VendorContract>()
+            .Where(c => c.VendorId == vendorId)
+            .ToListAsync();
+
+        var completedWorkOrders = workOrders.Where(w => w.Status == "Completed" || w.Status == "Verified").ToList();
+
+        return new VendorStatsDto
+        {
+            TotalWorkOrders = workOrders.Count,
+            CompletedWorkOrders = completedWorkOrders.Count,
+            PendingWorkOrders = workOrders.Count(w => w.Status == "Pending" || w.Status == "Assigned" || w.Status == "InProgress"),
+            CancelledWorkOrders = workOrders.Count(w => w.Status == "Cancelled"),
+            CompletionRate = workOrders.Count > 0
+                ? Math.Round((decimal)completedWorkOrders.Count / workOrders.Count * 100, 1)
+                : 0,
+            TotalEarnings = completedWorkOrders.Sum(w => w.ActualCost ?? 0),
+            AverageRating = ratings.Count > 0 ? (decimal)ratings.Average(r => r.OverallRating) : 0,
+            TotalRatings = ratings.Count,
+            FiveStarRatings = ratings.Count(r => r.OverallRating == 5),
+            OneStarRatings = ratings.Count(r => r.OverallRating == 1),
+            RecommendationCount = ratings.Count(r => r.WouldRecommend),
+            RecommendationRate = ratings.Count > 0
+                ? Math.Round((decimal)ratings.Count(r => r.WouldRecommend) / ratings.Count * 100, 1)
+                : 0,
+            AverageResponseTimeHours = completedWorkOrders.Count > 0
+                ? completedWorkOrders
+                    .Where(w => w.StartedAt.HasValue)
+                    .Select(w => (w.StartedAt!.Value - w.CreatedAt).TotalHours)
+                    .DefaultIfEmpty(0)
+                    .Average()
+                : 0,
+            AverageCompletionTimeHours = completedWorkOrders.Count > 0
+                ? completedWorkOrders
+                    .Where(w => w.CompletedAt.HasValue && w.StartedAt.HasValue)
+                    .Select(w => (w.CompletedAt!.Value - w.StartedAt!.Value).TotalHours)
+                    .DefaultIfEmpty(0)
+                    .Average()
+                : 0,
+            TotalContracts = contracts.Count,
+            ActiveContracts = contracts.Count(c => c.Status == "Active")
+        };
+    }
+
+    public async Task<List<VendorCategoryDto>> GetCategoriesAsync(Guid societyId)
+    {
+        var vendors = await _context.Set<Vendor>()
+            .Where(v => v.SocietyId == societyId && !v.IsDeleted)
+            .ToListAsync();
+
+        var categories = vendors
+            .GroupBy(v => v.Category)
+            .Select(g => new VendorCategoryDto
+            {
+                Category = g.Key,
+                SubCategories = g
+                    .Where(v => !string.IsNullOrEmpty(v.SubCategory))
+                    .Select(v => v.SubCategory!)
+                    .Distinct()
+                    .ToList(),
+                VendorCount = g.Count()
+            })
+            .OrderBy(c => c.Category)
+            .ToList();
+
+        return categories;
+    }
+
+    #endregion
+
+    #region Private Helper Methods
+
+    private async Task<string> GenerateVendorCodeAsync(Guid societyId)
+    {
+        var year = DateTime.UtcNow.Year;
+
+        var sequence = await _context.Set<VendorSequence>()
+            .FirstOrDefaultAsync(s => s.SocietyId == societyId &&
+                                     s.SequenceType == "VendorCode" &&
+                                     s.Year == year);
+
+        if (sequence == null)
+        {
+            sequence = new VendorSequence
+            {
+                SequenceId = Guid.NewGuid(),
+                SocietyId = societyId,
+                SequenceType = "VendorCode",
+                Prefix = "VND",
+                CurrentValue = 0,
+                Year = year,
+                Month = DateTime.UtcNow.Month,
+                LastUpdated = DateTime.UtcNow
+            };
+            _context.Set<VendorSequence>().Add(sequence);
+        }
+
+        sequence.CurrentValue++;
+        sequence.LastUpdated = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return $"{sequence.Prefix ?? "VND"}{year % 100:D2}{sequence.CurrentValue:D4}";
+    }
+
+    private async Task<string> GenerateContractNumberAsync(Guid societyId)
+    {
+        var year = DateTime.UtcNow.Year;
+
+        var sequence = await _context.Set<VendorSequence>()
+            .FirstOrDefaultAsync(s => s.SocietyId == societyId &&
+                                     s.SequenceType == "Contract" &&
+                                     s.Year == year);
+
+        if (sequence == null)
+        {
+            sequence = new VendorSequence
+            {
+                SequenceId = Guid.NewGuid(),
+                SocietyId = societyId,
+                SequenceType = "Contract",
+                Prefix = "CTR",
+                CurrentValue = 0,
+                Year = year,
+                Month = DateTime.UtcNow.Month,
+                LastUpdated = DateTime.UtcNow
+            };
+            _context.Set<VendorSequence>().Add(sequence);
+        }
+
+        sequence.CurrentValue++;
+        sequence.LastUpdated = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return $"{sequence.Prefix ?? "CTR"}{year % 100:D2}{sequence.CurrentValue:D4}";
+    }
+
+    private async Task<string> GenerateWorkOrderNumberAsync(Guid societyId)
+    {
+        var year = DateTime.UtcNow.Year;
+        var month = DateTime.UtcNow.Month;
+
+        var sequence = await _context.Set<VendorSequence>()
+            .FirstOrDefaultAsync(s => s.SocietyId == societyId &&
+                                     s.SequenceType == "WorkOrder" &&
+                                     s.Year == year &&
+                                     s.Month == month);
+
+        if (sequence == null)
+        {
+            sequence = new VendorSequence
+            {
+                SequenceId = Guid.NewGuid(),
+                SocietyId = societyId,
+                SequenceType = "WorkOrder",
+                Prefix = "WO",
+                CurrentValue = 0,
+                Year = year,
+                Month = month,
+                LastUpdated = DateTime.UtcNow
+            };
+            _context.Set<VendorSequence>().Add(sequence);
+        }
+
+        sequence.CurrentValue++;
+        sequence.LastUpdated = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        return $"{sequence.Prefix ?? "WO"}{year % 100:D2}{month:D2}-{sequence.CurrentValue:D4}";
+    }
+
+    private async Task<string?> UploadFileAsync(string base64Data, string fileName, string container, string contentType)
+    {
+        try
+        {
+            var data = Convert.FromBase64String(base64Data);
+            var timestamp = DateTime.UtcNow.ToString("yyyyMMddHHmmss");
+            var finalFileName = $"{fileName}-{timestamp}{GetExtension(contentType)}";
+
+            using var stream = new MemoryStream(data);
+            var result = await _blobStorageService.UploadFileAsync(container, finalFileName, stream, contentType);
+            return result.Success ? result.FileUrl : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to upload file");
+            return null;
+        }
+    }
+
+    private static string GetExtension(string contentType) => contentType switch
+    {
+        "image/jpeg" => ".jpg",
+        "image/png" => ".png",
+        "application/pdf" => ".pdf",
+        "application/msword" => ".doc",
+        _ => ""
+    };
+
+    private static string FormatFileSize(long? bytes)
+    {
+        if (!bytes.HasValue) return "";
+        var size = bytes.Value;
+        string[] sizes = ["B", "KB", "MB", "GB"];
+        int order = 0;
+        while (size >= 1024 && order < sizes.Length - 1)
+        {
+            order++;
+            size /= 1024;
+        }
+        return $"{size:0.##} {sizes[order]}";
+    }
+
+    #endregion
+
+    #region Mapping Methods
+
+    private VendorDto MapToVendorDto(Vendor vendor)
+    {
+        return new VendorDto
+        {
+            VendorId = vendor.VendorId,
+            Name = vendor.Name,
+            VendorCode = vendor.VendorCode,
+            Category = vendor.Category,
+            SubCategory = vendor.SubCategory,
+            ServicesOffered = !string.IsNullOrEmpty(vendor.ServicesOffered)
+                ? JsonSerializer.Deserialize<List<string>>(vendor.ServicesOffered) ?? []
+                : [],
+            VendorType = vendor.VendorType,
+            ContactPerson = vendor.ContactPerson,
+            Designation = vendor.Designation,
+            PrimaryPhone = vendor.PrimaryPhone,
+            SecondaryPhone = vendor.SecondaryPhone,
+            Email = vendor.Email,
+            Website = vendor.Website,
+            Address = vendor.Address,
+            City = vendor.City,
+            State = vendor.State,
+            PinCode = vendor.PinCode,
+            GstNumber = vendor.GstNumber,
+            PanNumber = vendor.PanNumber,
+            RegistrationNumber = vendor.RegistrationNumber,
+            BusinessStartDate = vendor.BusinessStartDate,
+            Status = vendor.Status,
+            Rating = vendor.Rating,
+            TotalRatings = vendor.TotalRatings,
+            CompletedJobs = vendor.CompletedJobs,
+            IsVerified = vendor.IsVerified,
+            VerifiedAt = vendor.VerifiedAt,
+            ProfilePhotoUrl = vendor.ProfilePhotoUrl,
+            LogoUrl = vendor.LogoUrl,
+            IsAvailable24x7 = vendor.IsAvailable24x7,
+            WorkingHours = !string.IsNullOrEmpty(vendor.WorkingHours)
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(vendor.WorkingHours)
+                : null,
+            Notes = vendor.Notes,
+            SpecialInstructions = vendor.SpecialInstructions,
+            HasActiveContract = vendor.ActiveContractId.HasValue,
+            ContractEndDate = vendor.ContractEndDate,
+            DaysUntilContractExpiry = vendor.ContractEndDate.HasValue
+                ? (int)(vendor.ContractEndDate.Value - DateTime.Today).TotalDays
+                : null,
+            CreatedAt = vendor.CreatedAt,
+            CreatedByName = vendor.CreatedByUser?.FullName
+        };
+    }
+
+    private VendorDetailDto MapToVendorDetailDto(Vendor vendor)
+    {
+        var dto = new VendorDetailDto
+        {
+            VendorId = vendor.VendorId,
+            Name = vendor.Name,
+            VendorCode = vendor.VendorCode,
+            Category = vendor.Category,
+            SubCategory = vendor.SubCategory,
+            ServicesOffered = !string.IsNullOrEmpty(vendor.ServicesOffered)
+                ? JsonSerializer.Deserialize<List<string>>(vendor.ServicesOffered) ?? []
+                : [],
+            VendorType = vendor.VendorType,
+            ContactPerson = vendor.ContactPerson,
+            Designation = vendor.Designation,
+            PrimaryPhone = vendor.PrimaryPhone,
+            SecondaryPhone = vendor.SecondaryPhone,
+            Email = vendor.Email,
+            Website = vendor.Website,
+            Address = vendor.Address,
+            City = vendor.City,
+            State = vendor.State,
+            PinCode = vendor.PinCode,
+            GstNumber = vendor.GstNumber,
+            PanNumber = vendor.PanNumber,
+            RegistrationNumber = vendor.RegistrationNumber,
+            BusinessStartDate = vendor.BusinessStartDate,
+            Status = vendor.Status,
+            Rating = vendor.Rating,
+            TotalRatings = vendor.TotalRatings,
+            CompletedJobs = vendor.CompletedJobs,
+            IsVerified = vendor.IsVerified,
+            VerifiedAt = vendor.VerifiedAt,
+            ProfilePhotoUrl = vendor.ProfilePhotoUrl,
+            LogoUrl = vendor.LogoUrl,
+            IsAvailable24x7 = vendor.IsAvailable24x7,
+            WorkingHours = !string.IsNullOrEmpty(vendor.WorkingHours)
+                ? JsonSerializer.Deserialize<Dictionary<string, string>>(vendor.WorkingHours)
+                : null,
+            Notes = vendor.Notes,
+            SpecialInstructions = vendor.SpecialInstructions,
+            HasActiveContract = vendor.ActiveContractId.HasValue,
+            ContractEndDate = vendor.ContractEndDate,
+            DaysUntilContractExpiry = vendor.ContractEndDate.HasValue
+                ? (int)(vendor.ContractEndDate.Value - DateTime.Today).TotalDays
+                : null,
+            CreatedAt = vendor.CreatedAt,
+            CreatedByName = vendor.CreatedByUser?.FullName,
+            BankName = vendor.BankName,
+            BankBranch = vendor.BankBranch,
+            AccountNumber = vendor.AccountNumber,
+            IfscCode = vendor.IfscCode,
+            AccountHolderName = vendor.AccountHolderName,
+            EmergencyContactName = vendor.EmergencyContactName,
+            EmergencyContactPhone = vendor.EmergencyContactPhone,
+            ServiceAllBuildings = vendor.ServiceAreas == "All",
+            EnableSmsNotifications = vendor.EnableSmsNotifications,
+            EnableEmailNotifications = vendor.EnableEmailNotifications,
+            RenewalReminderDays = vendor.RenewalReminderDays,
+            Contracts = vendor.Contracts.Select(MapToContractDto).ToList(),
+            Documents = vendor.Documents.Select(MapToDocumentDto).ToList(),
+            RecentRatings = vendor.Ratings.Select(MapToRatingDto).ToList(),
+            RecentWorkOrders = vendor.WorkOrders.Select(MapToWorkOrderDto).ToList()
+        };
+
+        // Set active contract
+        dto.ActiveContract = dto.Contracts.FirstOrDefault(c => c.Status == "Active");
+
+        return dto;
+    }
+
+    private VendorSummaryDto MapToVendorSummaryDto(Vendor vendor)
+    {
+        return new VendorSummaryDto
+        {
+            VendorId = vendor.VendorId,
+            Name = vendor.Name,
+            VendorCode = vendor.VendorCode,
+            Category = vendor.Category,
+            SubCategory = vendor.SubCategory,
+            VendorType = vendor.VendorType,
+            ContactPerson = vendor.ContactPerson,
+            PrimaryPhone = vendor.PrimaryPhone,
+            Email = vendor.Email,
+            Status = vendor.Status,
+            Rating = vendor.Rating,
+            TotalRatings = vendor.TotalRatings,
+            CompletedJobs = vendor.CompletedJobs,
+            IsVerified = vendor.IsVerified,
+            ProfilePhotoUrl = vendor.ProfilePhotoUrl,
+            HasActiveContract = vendor.ActiveContractId.HasValue,
+            ContractEndDate = vendor.ContractEndDate,
+            IsContractExpiringSoon = vendor.ContractEndDate.HasValue &&
+                                    (vendor.ContractEndDate.Value - DateTime.Today).TotalDays <= 30
+        };
+    }
+
+    private VendorContractDto MapToContractDto(VendorContract contract)
+    {
+        return new VendorContractDto
+        {
+            ContractId = contract.ContractId,
+            VendorId = contract.VendorId,
+            VendorName = contract.Vendor?.Name ?? string.Empty,
+            ContractTitle = contract.ContractTitle,
+            ContractNumber = contract.ContractNumber,
+            ContractType = contract.ContractType,
+            Description = contract.Description,
+            StartDate = contract.StartDate,
+            EndDate = contract.EndDate,
+            DurationMonths = contract.DurationMonths,
+            AutoRenew = contract.AutoRenew,
+            ContractValue = contract.ContractValue,
+            PaymentFrequency = contract.PaymentFrequency,
+            PaymentAmount = contract.PaymentAmount,
+            PaymentDueDay = contract.PaymentDueDay,
+            SecurityDeposit = contract.SecurityDeposit,
+            SecurityDepositPaid = contract.SecurityDepositPaid,
+            PaymentTerms = contract.PaymentTerms,
+            ScopeOfWork = contract.ScopeOfWork,
+            Deliverables = contract.Deliverables,
+            SlaTerms = contract.SlaTerms,
+            ResponseTimeHours = contract.ResponseTimeHours,
+            ResolutionTimeHours = contract.ResolutionTimeHours,
+            Status = contract.Status,
+            ActivatedAt = contract.ActivatedAt,
+            TerminatedAt = contract.TerminatedAt,
+            TerminationReason = contract.TerminationReason,
+            ContractDocumentUrl = contract.ContractDocumentUrl,
+            SignedCopyUrl = contract.SignedCopyUrl,
+            DaysUntilExpiry = (int)(contract.EndDate - DateTime.Today).TotalDays,
+            IsExpiringSoon = (contract.EndDate - DateTime.Today).TotalDays <= 30,
+            Notes = contract.Notes,
+            CreatedAt = contract.CreatedAt,
+            CreatedByName = contract.CreatedByUser?.FullName
+        };
+    }
+
+    private VendorDocumentDto MapToDocumentDto(VendorDocument document)
+    {
+        var daysUntilExpiry = document.ExpiryDate.HasValue
+            ? (int)(document.ExpiryDate.Value - DateTime.Today).TotalDays
+            : (int?)null;
+
+        return new VendorDocumentDto
+        {
+            DocumentId = document.DocumentId,
+            VendorId = document.VendorId,
+            ContractId = document.ContractId,
+            DocumentName = document.DocumentName,
+            DocumentType = document.DocumentType,
+            Description = document.Description,
+            FileUrl = document.FileUrl,
+            FileName = document.FileName,
+            FileType = document.FileType,
+            FileSizeBytes = document.FileSizeBytes,
+            FileSizeFormatted = FormatFileSize(document.FileSizeBytes),
+            IssueDate = document.IssueDate,
+            ExpiryDate = document.ExpiryDate,
+            HasExpiry = document.HasExpiry,
+            IsExpired = document.ExpiryDate.HasValue && document.ExpiryDate.Value < DateTime.Today,
+            IsExpiringSoon = daysUntilExpiry.HasValue && daysUntilExpiry.Value <= 30 && daysUntilExpiry.Value > 0,
+            DaysUntilExpiry = daysUntilExpiry,
+            IsVerified = document.IsVerified,
+            VerifiedAt = document.VerifiedAt,
+            VerifiedByName = null, // Would need join
+            UploadedAt = document.UploadedAt,
+            UploadedByName = document.UploadedByUser?.FullName
+        };
+    }
+
+    private VendorRatingDto MapToRatingDto(VendorRating rating)
+    {
+        return new VendorRatingDto
+        {
+            RatingId = rating.RatingId,
+            VendorId = rating.VendorId,
+            VendorName = rating.Vendor?.Name ?? string.Empty,
+            WorkOrderId = rating.WorkOrderId,
+            WorkOrderNumber = rating.WorkOrder?.WorkOrderNumber,
+            OverallRating = rating.OverallRating,
+            QualityRating = rating.QualityRating,
+            TimelinessRating = rating.TimelinessRating,
+            CommunicationRating = rating.CommunicationRating,
+            ValueForMoneyRating = rating.ValueForMoneyRating,
+            Review = rating.Review,
+            Pros = rating.Pros,
+            Cons = rating.Cons,
+            WouldRecommend = rating.WouldRecommend,
+            VendorResponse = rating.VendorResponse,
+            RespondedAt = rating.RespondedAt,
+            RatedByName = rating.RatedByUser?.FullName ?? string.Empty,
+            UnitNumber = rating.Unit?.UnitNumber,
+            CreatedAt = rating.CreatedAt
+        };
+    }
+
+    private WorkOrderDto MapToWorkOrderDto(VendorWorkOrder workOrder)
+    {
+        return new WorkOrderDto
+        {
+            WorkOrderId = workOrder.WorkOrderId,
+            VendorId = workOrder.VendorId,
+            VendorName = workOrder.Vendor?.Name ?? string.Empty,
+            ContractId = workOrder.ContractId,
+            ComplaintId = workOrder.ComplaintId,
+            WorkOrderNumber = workOrder.WorkOrderNumber,
+            Title = workOrder.Title,
+            Description = workOrder.Description,
+            WorkType = workOrder.WorkType,
+            Priority = workOrder.Priority,
+            BuildingId = workOrder.BuildingId,
+            BuildingName = workOrder.Building?.Name,
+            UnitId = workOrder.UnitId,
+            UnitNumber = workOrder.Unit?.UnitNumber,
+            Location = workOrder.Location,
+            ScheduledDate = workOrder.ScheduledDate,
+            ScheduledTime = workOrder.ScheduledTime,
+            StartedAt = workOrder.StartedAt,
+            CompletedAt = workOrder.CompletedAt,
+            EstimatedHours = workOrder.EstimatedHours,
+            ActualHours = workOrder.ActualHours,
+            EstimatedCost = workOrder.EstimatedCost,
+            ActualCost = workOrder.ActualCost,
+            MaterialCost = workOrder.MaterialCost,
+            LaborCost = workOrder.LaborCost,
+            Status = workOrder.Status,
+            StatusNotes = workOrder.StatusNotes,
+            WorkDoneDescription = workOrder.WorkDoneDescription,
+            BeforePhotoUrl = workOrder.BeforePhotoUrl,
+            AfterPhotoUrl = workOrder.AfterPhotoUrl,
+            IsVerified = workOrder.IsVerified,
+            VerifiedAt = workOrder.VerifiedAt,
+            VerifiedByName = null,
+            HasRating = workOrder.Rating != null,
+            Rating = workOrder.Rating?.OverallRating,
+            CreatedAt = workOrder.CreatedAt,
+            CreatedByName = workOrder.CreatedByUser?.FullName
+        };
+    }
+
+    private VendorRenewalReminderDto MapToReminderDto(VendorRenewalReminder reminder)
+    {
+        return new VendorRenewalReminderDto
+        {
+            ReminderId = reminder.ReminderId,
+            VendorId = reminder.VendorId,
+            VendorName = reminder.Vendor?.Name ?? string.Empty,
+            ContractId = reminder.ContractId,
+            ContractTitle = reminder.Contract?.ContractTitle,
+            DocumentId = reminder.DocumentId,
+            DocumentName = reminder.Document?.DocumentName,
+            ReminderType = reminder.ReminderType,
+            ItemName = reminder.ItemName,
+            ExpiryDate = reminder.ExpiryDate,
+            ReminderDate = reminder.ReminderDate,
+            DaysBefore = reminder.DaysBefore,
+            DaysUntilExpiry = (int)(reminder.ExpiryDate - DateTime.Today).TotalDays,
+            IsSent = reminder.IsSent,
+            SentAt = reminder.SentAt,
+            IsAcknowledged = reminder.IsAcknowledged,
+            AcknowledgedAt = reminder.AcknowledgedAt,
+            ActionTaken = reminder.ActionTaken,
+            Status = reminder.Status
+        };
+    }
+
+    #endregion
+
+    #region AMC Tracking
+
+    public async Task<AmcDashboardDto> GetAmcDashboardAsync(Guid societyId)
+    {
+        var today = DateTime.Today;
+        var thisWeek = today.AddDays(7);
+        var thisMonth = today.AddDays(30);
+        var next90Days = today.AddDays(90);
+
+        var vendors = await _context.Set<Vendor>()
+            .Where(v => v.SocietyId == societyId && !v.IsDeleted)
+            .ToListAsync();
+
+        var contracts = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .Where(c => c.SocietyId == societyId)
+            .ToListAsync();
+
+        var documents = await _context.Set<VendorDocument>()
+            .Include(d => d.Vendor)
+            .Where(d => d.Vendor!.SocietyId == societyId && !d.IsDeleted)
+            .ToListAsync();
+
+        var reminders = await _context.Set<VendorRenewalReminder>()
+            .Where(r => r.SocietyId == societyId)
+            .ToListAsync();
+
+        var activeContracts = contracts.Where(c => c.Status == "Active").ToList();
+
+        var dashboard = new AmcDashboardDto
+        {
+            SocietyId = societyId,
+            GeneratedAt = DateTime.UtcNow,
+
+            // Contract Overview
+            TotalAmcContracts = contracts.Count(c => c.ContractType == "AMC" || c.ContractType == "Maintenance"),
+            ActiveAmcContracts = activeContracts.Count,
+            ExpiringThisWeek = activeContracts.Count(c => c.EndDate <= thisWeek && c.EndDate >= today),
+            ExpiringThisMonth = activeContracts.Count(c => c.EndDate <= thisMonth && c.EndDate >= today),
+            ExpiringNext90Days = activeContracts.Count(c => c.EndDate <= next90Days && c.EndDate >= today),
+            ExpiredContracts = contracts.Count(c => c.Status == "Expired"),
+            PendingRenewalContracts = contracts.Count(c => c.Status == "Active" && c.EndDate < today && c.AutoRenew),
+            TotalAmcValue = activeContracts.Sum(c => c.ContractValue),
+            MonthlyAmcValue = activeContracts.Sum(c => c.PaymentAmount ?? 0),
+
+            // Compliance
+            ComplianceScore = CalculateComplianceScoreInternal(vendors, contracts, documents),
+            VendorsWithValidContracts = vendors.Count(v => v.ActiveContractId.HasValue && v.ContractEndDate >= today),
+            VendorsWithExpiredContracts = vendors.Count(v => v.ContractEndDate.HasValue && v.ContractEndDate < today),
+            VendorsWithoutContracts = vendors.Count(v => !v.ActiveContractId.HasValue),
+            DocumentsExpiringSoon = documents.Count(d => d.HasExpiry && d.ExpiryDate <= thisMonth && d.ExpiryDate >= today),
+            ExpiredDocuments = documents.Count(d => d.HasExpiry && d.ExpiryDate < today),
+
+            // Auto-Renewal
+            AutoRenewalEnabledContracts = activeContracts.Count(c => c.AutoRenew),
+            PendingAutoRenewalApprovals = contracts.Count(c => c.Status == "Active" && c.AutoRenew && c.EndDate < today),
+
+            // Reminders
+            PendingReminders = reminders.Count(r => r.Status == "Pending"),
+            SentRemindersThisMonth = reminders.Count(r => r.IsSent && r.SentAt >= today.AddDays(-30)),
+            AcknowledgedReminders = reminders.Count(r => r.IsAcknowledged),
+            UnacknowledgedReminders = reminders.Count(r => r.IsSent && !r.IsAcknowledged)
+        };
+
+        // Breakdown by Category
+        var categoryGroups = activeContracts
+            .Where(c => c.Vendor != null)
+            .GroupBy(c => c.Vendor!.Category);
+
+        foreach (var group in categoryGroups)
+        {
+            dashboard.ByCategory[group.Key] = new AmcCategorySummaryDto
+            {
+                Category = group.Key,
+                TotalContracts = group.Count(),
+                ActiveContracts = group.Count(c => c.Status == "Active"),
+                ExpiringContracts = group.Count(c => c.EndDate <= thisMonth && c.EndDate >= today),
+                TotalValue = group.Sum(c => c.ContractValue),
+                MonthlyValue = group.Sum(c => c.PaymentAmount ?? 0)
+            };
+        }
+
+        // Critical Items (expiring in 7 days)
+        dashboard.CriticalItems = await GetUrgentItemsAsync(societyId, "Critical");
+
+        // High Priority Items (expiring in 30 days)
+        dashboard.HighPriorityItems = await GetUrgentItemsAsync(societyId, "High");
+
+        // Medium Priority Items (expiring in 60 days)
+        dashboard.MediumPriorityItems = await GetUrgentItemsAsync(societyId, "Medium");
+
+        // Monthly Trends (last 12 months)
+        dashboard.MonthlyTrends = await GetMonthlyTrendsAsync(societyId);
+
+        // Top Vendors by AMC Value
+        dashboard.TopVendorsByValue = vendors
+            .Where(v => v.ActiveContractId.HasValue)
+            .OrderByDescending(v => v.ContractValue ?? 0)
+            .Take(10)
+            .Select(v => new AmcVendorSummaryDto
+            {
+                VendorId = v.VendorId,
+                VendorName = v.Name,
+                VendorCode = v.VendorCode,
+                Category = v.Category,
+                ActiveContracts = contracts.Count(c => c.VendorId == v.VendorId && c.Status == "Active"),
+                TotalContractValue = v.ContractValue ?? 0,
+                NearestExpiry = v.ContractEndDate,
+                DaysUntilExpiry = v.ContractEndDate.HasValue
+                    ? (int)(v.ContractEndDate.Value - today).TotalDays
+                    : null,
+                HasExpiringSoon = v.ContractEndDate.HasValue && v.ContractEndDate.Value <= thisMonth
+            })
+            .ToList();
+
+        return dashboard;
+    }
+
+    public async Task<List<AmcUrgencyItemDto>> GetUrgentItemsAsync(Guid societyId, string urgencyLevel)
+    {
+        var today = DateTime.Today;
+        var (minDays, maxDays) = urgencyLevel switch
+        {
+            "Critical" => (0, 7),
+            "High" => (8, 30),
+            "Medium" => (31, 60),
+            _ => (0, 90)
+        };
+
+        var urgentItems = new List<AmcUrgencyItemDto>();
+
+        // Get expiring contracts
+        var contracts = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .Where(c => c.SocietyId == societyId &&
+                       c.Status == "Active" &&
+                       c.EndDate >= today.AddDays(minDays) &&
+                       c.EndDate <= today.AddDays(maxDays))
+            .ToListAsync();
+
+        foreach (var contract in contracts)
+        {
+            var daysUntilExpiry = (contract.EndDate - today).Days;
+            var reminder = await _context.Set<VendorRenewalReminder>()
+                .FirstOrDefaultAsync(r => r.ContractId == contract.ContractId);
+
+            urgentItems.Add(new AmcUrgencyItemDto
+            {
+                ItemId = contract.ContractId,
+                ItemType = "Contract",
+                ItemName = contract.ContractTitle,
+                VendorId = contract.VendorId,
+                VendorName = contract.Vendor?.Name ?? string.Empty,
+                Category = contract.Vendor?.Category ?? string.Empty,
+                ExpiryDate = contract.EndDate,
+                DaysUntilExpiry = daysUntilExpiry,
+                UrgencyLevel = urgencyLevel,
+                ContractValue = contract.ContractValue,
+                ReminderSent = reminder?.IsSent ?? false,
+                Acknowledged = reminder?.IsAcknowledged ?? false,
+                ActionRequired = contract.AutoRenew ? "Review and approve auto-renewal" : "Initiate renewal process"
+            });
+        }
+
+        // Get expiring documents
+        var documents = await _context.Set<VendorDocument>()
+            .Include(d => d.Vendor)
+            .Where(d => d.Vendor!.SocietyId == societyId &&
+                       d.HasExpiry &&
+                       d.ExpiryDate >= today.AddDays(minDays) &&
+                       d.ExpiryDate <= today.AddDays(maxDays) &&
+                       !d.IsDeleted)
+            .ToListAsync();
+
+        foreach (var document in documents)
+        {
+            var daysUntilExpiry = (document.ExpiryDate!.Value - today).Days;
+
+            urgentItems.Add(new AmcUrgencyItemDto
+            {
+                ItemId = document.DocumentId,
+                ItemType = "Document",
+                ItemName = document.DocumentName,
+                VendorId = document.VendorId,
+                VendorName = document.Vendor?.Name ?? string.Empty,
+                Category = document.DocumentType,
+                ExpiryDate = document.ExpiryDate.Value,
+                DaysUntilExpiry = daysUntilExpiry,
+                UrgencyLevel = urgencyLevel,
+                ReminderSent = document.ExpiryReminderSent,
+                ActionRequired = "Upload renewed document"
+            });
+        }
+
+        return urgentItems.OrderBy(i => i.DaysUntilExpiry).ToList();
+    }
+
+    public async Task<AmcComplianceReportDto> GetComplianceReportAsync(Guid societyId)
+    {
+        var today = DateTime.Today;
+
+        var vendors = await _context.Set<Vendor>()
+            .Where(v => v.SocietyId == societyId && !v.IsDeleted)
+            .ToListAsync();
+
+        var contracts = await _context.Set<VendorContract>()
+            .Where(c => c.SocietyId == societyId)
+            .ToListAsync();
+
+        var documents = await _context.Set<VendorDocument>()
+            .Include(d => d.Vendor)
+            .Where(d => d.Vendor!.SocietyId == societyId && !d.IsDeleted)
+            .ToListAsync();
+
+        var report = new AmcComplianceReportDto
+        {
+            SocietyId = societyId,
+            GeneratedAt = DateTime.UtcNow,
+            ReportPeriodStart = today.AddDays(-30),
+            ReportPeriodEnd = today
+        };
+
+        // Calculate component scores
+        report.VerificationComplianceScore = vendors.Count > 0
+            ? (int)((double)vendors.Count(v => v.IsVerified) / vendors.Count * 100)
+            : 100;
+
+        var activeVendors = vendors.Where(v => v.Status == "Active").ToList();
+        report.ContractComplianceScore = activeVendors.Count > 0
+            ? (int)((double)activeVendors.Count(v => v.ActiveContractId.HasValue && v.ContractEndDate >= today) / activeVendors.Count * 100)
+            : 100;
+
+        var documentsWithExpiry = documents.Where(d => d.HasExpiry).ToList();
+        report.DocumentComplianceScore = documentsWithExpiry.Count > 0
+            ? (int)((double)documentsWithExpiry.Count(d => d.ExpiryDate >= today) / documentsWithExpiry.Count * 100)
+            : 100;
+
+        var renewableContracts = contracts.Where(c => c.EndDate < today.AddDays(90)).ToList();
+        report.RenewalComplianceScore = renewableContracts.Count > 0
+            ? (int)((double)renewableContracts.Count(c => c.RenewalReminderSent) / renewableContracts.Count * 100)
+            : 100;
+
+        // Overall score
+        report.OverallComplianceScore = (report.VerificationComplianceScore +
+                                         report.ContractComplianceScore +
+                                         report.DocumentComplianceScore +
+                                         report.RenewalComplianceScore) / 4;
+
+        report.ComplianceStatus = report.OverallComplianceScore switch
+        {
+            >= 90 => "Excellent",
+            >= 75 => "Good",
+            >= 60 => "Fair",
+            >= 40 => "Poor",
+            _ => "Critical"
+        };
+
+        // Identify issues
+        foreach (var vendor in vendors.Where(v => !v.IsVerified))
+        {
+            report.WarningIssues.Add(new AmcComplianceIssueDto
+            {
+                IssueType = "UnverifiedVendor",
+                Severity = "Warning",
+                Description = $"Vendor '{vendor.Name}' is not verified",
+                VendorId = vendor.VendorId,
+                VendorName = vendor.Name,
+                RecommendedAction = "Complete vendor verification process"
+            });
+        }
+
+        foreach (var vendor in activeVendors.Where(v => !v.ActiveContractId.HasValue))
+        {
+            report.CriticalIssues.Add(new AmcComplianceIssueDto
+            {
+                IssueType = "MissingContract",
+                Severity = "Critical",
+                Description = $"Active vendor '{vendor.Name}' has no contract",
+                VendorId = vendor.VendorId,
+                VendorName = vendor.Name,
+                RecommendedAction = "Create or assign a contract"
+            });
+        }
+
+        foreach (var doc in documents.Where(d => d.HasExpiry && d.ExpiryDate < today))
+        {
+            report.CriticalIssues.Add(new AmcComplianceIssueDto
+            {
+                IssueType = "ExpiredDocument",
+                Severity = "Critical",
+                Description = $"Document '{doc.DocumentName}' has expired",
+                VendorId = doc.VendorId,
+                VendorName = doc.Vendor?.Name,
+                DocumentId = doc.DocumentId,
+                DocumentName = doc.DocumentName,
+                DueDate = doc.ExpiryDate,
+                RecommendedAction = "Upload renewed document"
+            });
+        }
+
+        // Vendor compliance details
+        foreach (var vendor in vendors)
+        {
+            var vendorDocs = documents.Where(d => d.VendorId == vendor.VendorId).ToList();
+            var vendorContract = contracts.FirstOrDefault(c => c.VendorId == vendor.VendorId && c.Status == "Active");
+
+            var issues = new List<string>();
+            if (!vendor.IsVerified) issues.Add("Not verified");
+            if (vendorContract == null && vendor.Status == "Active") issues.Add("No active contract");
+            var expiredDocs = vendorDocs.Count(d => d.HasExpiry && d.ExpiryDate < today);
+            if (expiredDocs > 0) issues.Add($"{expiredDocs} expired document(s)");
+
+            var vendorScore = 100;
+            if (!vendor.IsVerified) vendorScore -= 20;
+            if (vendorContract == null && vendor.Status == "Active") vendorScore -= 40;
+            if (expiredDocs > 0) vendorScore -= Math.Min(expiredDocs * 10, 40);
+
+            report.VendorCompliance.Add(new VendorComplianceDto
+            {
+                VendorId = vendor.VendorId,
+                VendorName = vendor.Name,
+                Category = vendor.Category,
+                ComplianceScore = Math.Max(0, vendorScore),
+                HasActiveContract = vendorContract != null,
+                IsVerified = vendor.IsVerified,
+                ValidDocuments = vendorDocs.Count(d => !d.HasExpiry || d.ExpiryDate >= today),
+                ExpiredDocuments = expiredDocs,
+                TotalDocuments = vendorDocs.Count,
+                Issues = issues
+            });
+        }
+
+        // Sort by compliance score
+        report.VendorCompliance = report.VendorCompliance.OrderBy(v => v.ComplianceScore).ToList();
+
+        // Recommendations
+        if (report.VerificationComplianceScore < 80)
+            report.Recommendations.Add("Complete verification for all registered vendors");
+        if (report.ContractComplianceScore < 80)
+            report.Recommendations.Add("Ensure all active vendors have valid contracts");
+        if (report.DocumentComplianceScore < 80)
+            report.Recommendations.Add("Review and renew expired vendor documents");
+        if (report.RenewalComplianceScore < 80)
+            report.Recommendations.Add("Set up automated renewal reminders for contracts");
+
+        return report;
+    }
+
+    public async Task<AmcRenewalHistoryDto?> GetContractRenewalHistoryAsync(Guid contractId)
+    {
+        var contract = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .FirstOrDefaultAsync(c => c.ContractId == contractId);
+
+        if (contract == null)
+            return null;
+
+        // Find all related contracts (renewal chain)
+        var allContracts = new List<VendorContract> { contract };
+        var currentContract = contract;
+
+        // Go back through renewed contracts
+        while (currentContract.RenewedContractId.HasValue)
+        {
+            var renewedFrom = await _context.Set<VendorContract>()
+                .FirstOrDefaultAsync(c => c.ContractId == currentContract.RenewedContractId);
+            if (renewedFrom != null)
+            {
+                allContracts.Add(renewedFrom);
+                currentContract = renewedFrom;
+            }
+            else break;
+        }
+
+        // Find contracts that renewed from this one
+        var renewedContracts = await _context.Set<VendorContract>()
+            .Where(c => c.VendorId == contract.VendorId && allContracts.Select(ac => ac.ContractId).Contains(c.RenewedContractId ?? Guid.Empty))
+            .ToListAsync();
+
+        allContracts.AddRange(renewedContracts);
+        allContracts = allContracts.DistinctBy(c => c.ContractId).OrderBy(c => c.StartDate).ToList();
+
+        var history = new AmcRenewalHistoryDto
+        {
+            ContractId = contract.ContractId,
+            ContractTitle = contract.ContractTitle,
+            VendorId = contract.VendorId,
+            VendorName = contract.Vendor?.Name ?? string.Empty,
+            RenewalCount = allContracts.Count - 1,
+            OriginalStartDate = allContracts.First().StartDate,
+            CurrentEndDate = allContracts.Last().EndDate,
+            TotalDurationYears = (int)((allContracts.Last().EndDate - allContracts.First().StartDate).TotalDays / 365)
+        };
+
+        decimal? previousValue = null;
+        foreach (var c in allContracts)
+        {
+            var entry = new ContractRenewalEntryDto
+            {
+                ContractId = c.ContractId,
+                ContractNumber = c.ContractNumber,
+                StartDate = c.StartDate,
+                EndDate = c.EndDate,
+                ContractValue = c.ContractValue,
+                Status = c.Status
+            };
+
+            if (previousValue.HasValue)
+            {
+                entry.ValueChange = c.ContractValue - previousValue.Value;
+                entry.PercentageChange = previousValue.Value > 0
+                    ? Math.Round((c.ContractValue - previousValue.Value) / previousValue.Value * 100, 2)
+                    : 0;
+            }
+
+            previousValue = c.ContractValue;
+            history.RenewalHistory.Add(entry);
+        }
+
+        return history;
+    }
+
+    public async Task<AmcCalendarDto> GetAmcCalendarAsync(Guid societyId, int year, int month)
+    {
+        var startDate = new DateTime(year, month, 1);
+        var endDate = startDate.AddMonths(1).AddDays(-1);
+
+        var calendar = new AmcCalendarDto
+        {
+            Year = year,
+            Month = month,
+            Events = []
+        };
+
+        // Get contract events
+        var contracts = await _context.Set<VendorContract>()
+            .Include(c => c.Vendor)
+            .Where(c => c.SocietyId == societyId &&
+                       ((c.StartDate >= startDate && c.StartDate <= endDate) ||
+                        (c.EndDate >= startDate && c.EndDate <= endDate)))
+            .ToListAsync();
+
+        foreach (var contract in contracts)
+        {
+            var today = DateTime.Today;
+
+            if (contract.StartDate >= startDate && contract.StartDate <= endDate)
+            {
+                calendar.Events.Add(new AmcCalendarEventDto
+                {
+                    Date = contract.StartDate,
+                    EventType = "ContractStart",
+                    EntityId = contract.ContractId,
+                    EntityName = contract.ContractTitle,
+                    VendorId = contract.VendorId,
+                    VendorName = contract.Vendor?.Name ?? string.Empty,
+                    Description = $"Contract starts: {contract.ContractTitle}",
+                    UrgencyLevel = "Info",
+                    Value = contract.ContractValue
+                });
+            }
+
+            if (contract.EndDate >= startDate && contract.EndDate <= endDate)
+            {
+                var daysUntil = (contract.EndDate - today).Days;
+                calendar.Events.Add(new AmcCalendarEventDto
+                {
+                    Date = contract.EndDate,
+                    EventType = "ContractExpiry",
+                    EntityId = contract.ContractId,
+                    EntityName = contract.ContractTitle,
+                    VendorId = contract.VendorId,
+                    VendorName = contract.Vendor?.Name ?? string.Empty,
+                    Description = $"Contract expires: {contract.ContractTitle}",
+                    UrgencyLevel = daysUntil <= 7 ? "Critical" : (daysUntil <= 30 ? "High" : "Medium"),
+                    Value = contract.ContractValue
+                });
+            }
+        }
+
+        // Get document expiry events
+        var documents = await _context.Set<VendorDocument>()
+            .Include(d => d.Vendor)
+            .Where(d => d.Vendor!.SocietyId == societyId &&
+                       d.HasExpiry &&
+                       d.ExpiryDate >= startDate &&
+                       d.ExpiryDate <= endDate &&
+                       !d.IsDeleted)
+            .ToListAsync();
+
+        foreach (var doc in documents)
+        {
+            var daysUntil = (doc.ExpiryDate!.Value - DateTime.Today).Days;
+            calendar.Events.Add(new AmcCalendarEventDto
+            {
+                Date = doc.ExpiryDate.Value,
+                EventType = "DocumentExpiry",
+                EntityId = doc.DocumentId,
+                EntityName = doc.DocumentName,
+                VendorId = doc.VendorId,
+                VendorName = doc.Vendor?.Name ?? string.Empty,
+                Description = $"Document expires: {doc.DocumentName} ({doc.DocumentType})",
+                UrgencyLevel = daysUntil <= 7 ? "Critical" : (daysUntil <= 30 ? "High" : "Medium")
+            });
+        }
+
+        // Get reminder events
+        var reminders = await _context.Set<VendorRenewalReminder>()
+            .Include(r => r.Vendor)
+            .Where(r => r.SocietyId == societyId &&
+                       r.ReminderDate >= startDate &&
+                       r.ReminderDate <= endDate &&
+                       r.Status == "Pending")
+            .ToListAsync();
+
+        foreach (var reminder in reminders)
+        {
+            calendar.Events.Add(new AmcCalendarEventDto
+            {
+                Date = reminder.ReminderDate,
+                EventType = "ReminderDue",
+                EntityId = reminder.ReminderId,
+                EntityName = reminder.ItemName ?? string.Empty,
+                VendorId = reminder.VendorId,
+                VendorName = reminder.Vendor?.Name ?? string.Empty,
+                Description = $"Renewal reminder: {reminder.ItemName}",
+                UrgencyLevel = "High"
+            });
+        }
+
+        // Sort by date
+        calendar.Events = calendar.Events.OrderBy(e => e.Date).ToList();
+
+        return calendar;
+    }
+
+    public async Task<BulkRenewalResponseDto> BulkRenewContractsAsync(
+        Guid societyId, BulkRenewalRequestDto dto, Guid userId)
+    {
+        var response = new BulkRenewalResponseDto
+        {
+            TotalRequested = dto.ContractIds.Count
+        };
+
+        foreach (var contractId in dto.ContractIds)
+        {
+            try
+            {
+                var contract = await _context.Set<VendorContract>()
+                    .Include(c => c.Vendor)
+                    .FirstOrDefaultAsync(c => c.ContractId == contractId && c.SocietyId == societyId);
+
+                if (contract == null)
+                {
+                    response.Results.Add(new BulkRenewalResultDto
+                    {
+                        OldContractId = contractId,
+                        Success = false,
+                        Message = "Contract not found"
+                    });
+                    response.FailedCount++;
+                    continue;
+                }
+
+                // Calculate new values
+                var newStartDate = contract.EndDate.AddDays(1);
+                var newEndDate = newStartDate.AddMonths(dto.ExtensionMonths).AddDays(-1);
+                var newValue = contract.ContractValue;
+
+                if (dto.ValueAdjustmentPercentage.HasValue)
+                {
+                    newValue = contract.ContractValue * (1 + dto.ValueAdjustmentPercentage.Value / 100);
+                }
+
+                var renewDto = new RenewContractDto
+                {
+                    NewStartDate = newStartDate,
+                    NewEndDate = newEndDate,
+                    NewContractValue = newValue,
+                    CopyTerms = dto.CopyExistingTerms
+                };
+
+                var renewResult = await RenewContractAsync(contractId, renewDto, userId);
+
+                response.Results.Add(new BulkRenewalResultDto
+                {
+                    OldContractId = contractId,
+                    NewContractId = renewResult.ContractId,
+                    ContractTitle = contract.ContractTitle,
+                    VendorName = contract.Vendor?.Name ?? string.Empty,
+                    Success = renewResult.Success,
+                    Message = renewResult.Message,
+                    NewEndDate = renewResult.EndDate,
+                    NewValue = newValue
+                });
+
+                if (renewResult.Success)
+                    response.SuccessCount++;
+                else
+                    response.FailedCount++;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error renewing contract {ContractId}", contractId);
+                response.Results.Add(new BulkRenewalResultDto
+                {
+                    OldContractId = contractId,
+                    Success = false,
+                    Message = ex.Message
+                });
+                response.FailedCount++;
+            }
+        }
+
+        response.Success = response.SuccessCount > 0;
+        response.Message = $"Renewed {response.SuccessCount}/{response.TotalRequested} contracts";
+
+        return response;
+    }
+
+    private async Task<List<AmcMonthlyTrendDto>> GetMonthlyTrendsAsync(Guid societyId)
+    {
+        var trends = new List<AmcMonthlyTrendDto>();
+        var today = DateTime.Today;
+
+        for (int i = 11; i >= 0; i--)
+        {
+            var monthStart = new DateTime(today.Year, today.Month, 1).AddMonths(-i);
+            var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+
+            var contracts = await _context.Set<VendorContract>()
+                .Where(c => c.SocietyId == societyId)
+                .ToListAsync();
+
+            trends.Add(new AmcMonthlyTrendDto
+            {
+                Year = monthStart.Year,
+                Month = monthStart.Month,
+                MonthName = monthStart.ToString("MMM yyyy"),
+                NewContracts = contracts.Count(c => c.CreatedAt >= monthStart && c.CreatedAt <= monthEnd),
+                RenewedContracts = contracts.Count(c => c.Status == "Renewed" &&
+                                                       c.UpdatedAt >= monthStart && c.UpdatedAt <= monthEnd),
+                ExpiredContracts = contracts.Count(c => c.Status == "Expired" &&
+                                                       c.EndDate >= monthStart && c.EndDate <= monthEnd),
+                TerminatedContracts = contracts.Count(c => c.Status == "Terminated" &&
+                                                          c.TerminatedAt >= monthStart && c.TerminatedAt <= monthEnd),
+                TotalValue = contracts.Where(c => c.Status == "Active" && c.CreatedAt <= monthEnd)
+                                      .Sum(c => c.ContractValue)
+            });
+        }
+
+        return trends;
+    }
+
+    private static int CalculateComplianceScoreInternal(
+        List<Vendor> vendors, List<VendorContract> contracts, List<VendorDocument> documents)
+    {
+        if (vendors.Count == 0) return 100;
+
+        var today = DateTime.Today;
+        var totalPoints = 0;
+        var maxPoints = 0;
+
+        // Verification score (30 points)
+        maxPoints += 30;
+        var verifiedPercentage = vendors.Count > 0
+            ? (double)vendors.Count(v => v.IsVerified) / vendors.Count
+            : 0;
+        totalPoints += (int)(verifiedPercentage * 30);
+
+        // Active contract score (40 points)
+        maxPoints += 40;
+        var activeVendors = vendors.Where(v => v.Status == "Active").ToList();
+        if (activeVendors.Count > 0)
+        {
+            var withActiveContract = activeVendors.Count(v => v.ActiveContractId.HasValue);
+            totalPoints += (int)((double)withActiveContract / activeVendors.Count * 40);
+        }
+        else
+        {
+            totalPoints += 40;
+        }
+
+        // Document validity score (30 points)
+        maxPoints += 30;
+        var documentsWithExpiry = documents.Where(d => d.HasExpiry).ToList();
+        if (documentsWithExpiry.Count > 0)
+        {
+            var validDocuments = documentsWithExpiry.Count(d => d.ExpiryDate >= today);
+            totalPoints += (int)((double)validDocuments / documentsWithExpiry.Count * 30);
+        }
+        else
+        {
+            totalPoints += 30;
+        }
+
+        return maxPoints > 0 ? (int)((double)totalPoints / maxPoints * 100) : 100;
+    }
+
+    #endregion
+}

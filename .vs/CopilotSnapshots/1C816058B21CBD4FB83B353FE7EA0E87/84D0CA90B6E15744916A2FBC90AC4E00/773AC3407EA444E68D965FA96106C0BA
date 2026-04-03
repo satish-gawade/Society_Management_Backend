@@ -1,0 +1,414 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Society_Management.Models.DTOs.Sync;
+using Society_Management.Services;
+using System.Security.Claims;
+
+namespace Society_Management.Controllers;
+
+/// <summary>
+/// Offline sync API for security app batch operations
+/// </summary>
+[ApiController]
+[Route("api/[controller]")]
+[Authorize]
+public class SyncController : ControllerBase
+{
+    private readonly IOfflineSyncService _syncService;
+    private readonly ILogger<SyncController> _logger;
+
+    public SyncController(
+        IOfflineSyncService syncService,
+        ILogger<SyncController> logger)
+    {
+        _syncService = syncService;
+        _logger = logger;
+    }
+
+    private Guid GetUserId() => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? throw new UnauthorizedAccessException());
+
+    /// <summary>
+    /// Process batch sync operations from offline security app
+    /// </summary>
+    /// <remarks>
+    /// Accepts batched operations (visitor logs, deliveries, complaints, media) 
+    /// and returns ID mappings from temp IDs to server IDs.
+    /// 
+    /// Supported entity types:
+    /// - Visitor: Create visitor entry
+    /// - VisitorCheckout: Update visitor checkout
+    /// - Delivery: Create delivery entry  
+    /// - DeliveryStatus: Update delivery status
+    /// - Complaint: Create complaint (facility issues)
+    /// 
+    /// Media can be uploaded as base64 in the same request and will be 
+    /// processed before the operations that reference them.
+    /// </remarks>
+    [HttpPost]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(SyncBatchResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [RequestSizeLimit(52428800)] // 50MB limit for batch with media
+    public async Task<ActionResult<SyncBatchResponse>> ProcessSyncBatch([FromBody] SyncBatchRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        if (request.Operations.Count == 0)
+            return BadRequest(new { message = "No operations to process" });
+
+        if (request.Operations.Count > 100)
+            return BadRequest(new { message = "Maximum 100 operations per batch" });
+
+        try
+        {
+            var userId = GetUserId();
+            var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
+            var userAgent = Request.Headers.UserAgent.ToString();
+
+            _logger.LogInformation(
+                "Processing sync batch from device {DeviceId}. Operations: {Count}, Media: {MediaCount}",
+                request.DeviceId, request.Operations.Count, request.MediaUploads?.Count ?? 0);
+
+            var response = await _syncService.ProcessSyncBatchAsync(request, userId, ipAddress, userAgent);
+
+            if (response.Status == "Failed")
+            {
+                _logger.LogWarning("Sync batch failed for device {DeviceId}: {Error}",
+                    request.DeviceId, response.ErrorMessage);
+            }
+
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing sync batch from device {DeviceId}", request.DeviceId);
+            return StatusCode(500, new SyncBatchResponse
+            {
+                Status = "Failed",
+                ErrorMessage = "An error occurred while processing the sync batch",
+                ServerTimestamp = DateTime.UtcNow
+            });
+        }
+    }
+
+    /// <summary>
+    /// Register device for offline sync
+    /// </summary>
+    [HttpPost("device/register")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(RegisterDeviceResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<RegisterDeviceResponse>> RegisterDevice([FromBody] RegisterDeviceRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var userId = GetUserId();
+        var response = await _syncService.RegisterDeviceAsync(request, userId);
+
+        _logger.LogInformation("Device registered: {DeviceId} for user {UserId}", response.DeviceId, userId);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Get sync status for device
+    /// </summary>
+    [HttpGet("status")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(SyncStatusResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SyncStatusResponse>> GetSyncStatus([FromQuery] string deviceIdentifier)
+    {
+        if (string.IsNullOrEmpty(deviceIdentifier))
+            return BadRequest(new { message = "Device identifier is required" });
+
+        var userId = GetUserId();
+        var status = await _syncService.GetSyncStatusAsync(deviceIdentifier, userId);
+
+        return Ok(status);
+    }
+
+    /// <summary>
+    /// Get server changes since last sync (delta sync)
+    /// </summary>
+    [HttpGet("changes")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(SyncServerChanges), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SyncServerChanges>> GetServerChanges(
+        [FromQuery] Guid societyId,
+        [FromQuery] DateTime sinceTimestamp,
+        [FromQuery] List<string>? entityTypes = null,
+        [FromQuery] int maxResults = 100)
+    {
+        if (maxResults > 500)
+            maxResults = 500;
+
+        var changes = await _syncService.GetServerChangesAsync(societyId, sinceTimestamp, entityTypes, maxResults);
+
+        return Ok(changes);
+    }
+
+    /// <summary>
+    /// Update device push notification token
+    /// </summary>
+    [HttpPatch("device/{deviceId}/push-token")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdatePushToken(Guid deviceId, [FromBody] string pushToken)
+    {
+        var result = await _syncService.UpdateDevicePushTokenAsync(deviceId, pushToken);
+
+        if (!result)
+            return NotFound(new { message = "Device not found" });
+
+        return Ok(new { message = "Push token updated" });
+    }
+
+    /// <summary>
+    /// Get unresolved sync conflicts for current user
+    /// </summary>
+    [HttpGet("conflicts")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(List<SyncConflictInfo>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<SyncConflictInfo>>> GetUnresolvedConflicts()
+    {
+        var userId = GetUserId();
+        var conflicts = await _syncService.GetUnresolvedConflictsAsync(userId);
+
+        return Ok(conflicts);
+    }
+
+    /// <summary>
+    /// Get unresolved sync conflicts with extended details
+    /// </summary>
+    [HttpGet("conflicts/extended")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(List<ExtendedConflictInfo>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<ExtendedConflictInfo>>> GetUnresolvedConflictsExtended()
+    {
+        var userId = GetUserId();
+        var conflicts = await _syncService.GetUnresolvedConflictsExtendedAsync(userId);
+
+        return Ok(conflicts);
+    }
+
+    /// <summary>
+    /// Resolve a sync conflict
+    /// </summary>
+    [HttpPost("conflicts/resolve")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(ResolveConflictResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ResolveConflictResponse>> ResolveConflict([FromBody] ResolveConflictRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var userId = GetUserId();
+        var response = await _syncService.ResolveConflictAsync(request, userId);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Resolve a sync conflict with specific strategy
+    /// </summary>
+    /// <remarks>
+    /// Supported strategies:
+    /// - LastWriteWins: Uses timestamp to determine winner
+    /// - ClientWins: Client data takes precedence
+    /// - ServerWins: Server data takes precedence  
+    /// - FieldLevelMerge: Merges fields based on authority rules
+    /// - ManualReview: Requires explicit merged data
+    /// 
+    /// For granular control, use FieldResolutions to specify per-field choices.
+    /// </remarks>
+    [HttpPost("conflicts/resolve-with-strategy")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(ResolveConflictResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ResolveConflictResponse>> ResolveConflictWithStrategy([FromBody] ResolveConflictWithStrategyRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var userId = GetUserId();
+        var response = await _syncService.ResolveConflictWithStrategyAsync(request, userId);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Batch resolve multiple sync conflicts
+    /// </summary>
+    /// <remarks>
+    /// Efficiently resolve multiple conflicts at once. 
+    /// Use ApplyUniformStrategy to apply the same strategy to all conflicts.
+    /// </remarks>
+    [HttpPost("conflicts/batch-resolve")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(BatchResolveConflictsResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<BatchResolveConflictsResponse>> BatchResolveConflicts([FromBody] BatchResolveConflictsRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        if (request.Resolutions.Count > 50)
+            return BadRequest(new { message = "Maximum 50 conflicts per batch" });
+
+        var userId = GetUserId();
+        var response = await _syncService.BatchResolveConflictsAsync(request, userId);
+
+        _logger.LogInformation(
+            "Batch conflict resolution: {Success}/{Total} resolved by user {UserId}",
+            response.SuccessCount, response.TotalRequested, userId);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Check for duplicate entries before syncing
+    /// </summary>
+    /// <remarks>
+    /// Proactively check if an operation would create a duplicate.
+    /// Returns confidence level and matched fields for potential duplicates.
+    /// </remarks>
+    [HttpPost("duplicate-check")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(DuplicateCheckResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DuplicateCheckResponse>> CheckDuplicate([FromBody] DuplicateCheckRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var response = await _syncService.CheckDuplicateAsync(request);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Validate operation sequence before processing
+    /// </summary>
+    /// <remarks>
+    /// Validates that operations are in correct order (e.g., check-in before checkout).
+    /// Can provide reordered sequence if conflicts can be auto-resolved.
+    /// </remarks>
+    [HttpPost("sequence-validate")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(SequenceValidationResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SequenceValidationResponse>> ValidateSequence([FromBody] SequenceValidationRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        if (request.Operations.Count > 100)
+            return BadRequest(new { message = "Maximum 100 operations for sequence validation" });
+
+        var response = await _syncService.ValidateSequenceAsync(request);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Get conflict analysis report
+    /// </summary>
+    /// <remarks>
+    /// Provides insights into conflict patterns, resolution rates, and recommendations.
+    /// </remarks>
+    [HttpGet("conflicts/analysis")]
+    [Authorize(Policy = "AdminRoles")]
+    [ProducesResponseType(typeof(ConflictAnalysisResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ConflictAnalysisResponse>> GetConflictAnalysis([FromQuery] ConflictAnalysisRequest request)
+    {
+        var analysis = await _syncService.GetConflictAnalysisAsync(request);
+
+        return Ok(analysis);
+    }
+
+    /// <summary>
+    /// Preview merge result for conflict resolution
+    /// </summary>
+    /// <remarks>
+    /// Preview what the merged data would look like before committing the resolution.
+    /// </remarks>
+    [HttpPost("conflicts/merge-preview")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(MergePreviewResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<MergePreviewResponse>> GetMergePreview([FromBody] MergePreviewRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var preview = await _syncService.GetMergePreviewAsync(request);
+
+        return Ok(preview);
+    }
+
+    /// <summary>
+    /// Check idempotency for an operation
+    /// </summary>
+    /// <remarks>
+    /// Check if an operation with the given idempotency key was already processed.
+    /// Use this to ensure idempotent retries.
+    /// </remarks>
+    [HttpPost("idempotency-check")]
+    [Authorize(Policy = "SecurityPersonnel")]
+    [ProducesResponseType(typeof(IdempotencyCheckResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IdempotencyCheckResponse>> CheckIdempotency([FromBody] IdempotencyCheckRequest request)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var response = await _syncService.CheckIdempotencyAsync(request);
+
+        return Ok(response);
+    }
+
+    /// <summary>
+    /// Get sync session history (admin only)
+    /// </summary>
+    [HttpGet("sessions")]
+    [Authorize(Policy = "AdminRoles")]
+    [ProducesResponseType(typeof(SyncSessionListResponse), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SyncSessionListResponse>> GetSyncSessions([FromQuery] SyncSessionQuery query)
+    {
+        var sessions = await _syncService.GetSyncSessionsAsync(query);
+        return Ok(sessions);
+    }
+
+    /// <summary>
+    /// Get sync session details (admin only)
+    /// </summary>
+    [HttpGet("sessions/{sessionId}")]
+    [Authorize(Policy = "AdminRoles")]
+    [ProducesResponseType(typeof(SyncSessionSummary), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<SyncSessionSummary>> GetSyncSession(Guid sessionId)
+    {
+        var session = await _syncService.GetSyncSessionByIdAsync(sessionId);
+
+        if (session == null)
+            return NotFound(new { message = "Session not found" });
+
+        return Ok(session);
+    }
+
+    /// <summary>
+    /// Health check for sync service
+    /// </summary>
+    [HttpGet("health")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public IActionResult HealthCheck()
+    {
+        return Ok(new
+        {
+            status = "healthy",
+            serverTime = DateTime.UtcNow,
+            supportedEntityTypes = new[] { "Visitor", "VisitorCheckout", "Delivery", "DeliveryStatus", "Complaint" },
+            maxBatchSize = 100,
+            maxMediaSizeMB = 50,
+            apiVersion = "1.0"
+        });
+    }
+}

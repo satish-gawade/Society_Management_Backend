@@ -1,0 +1,231 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Models.Entities;
+
+namespace Society_Management.Data;
+
+public class SocietyManagementDbContext : DbContext
+{
+    public SocietyManagementDbContext(DbContextOptions<SocietyManagementDbContext> options) : base(options)
+    {
+    }
+
+    // DbSets for all entities
+    public DbSet<Society> Societies { get; set; }
+    public DbSet<Building> Buildings { get; set; }
+    public DbSet<Wing> Wings { get; set; }
+    public DbSet<User> Users { get; set; }
+    public DbSet<Role> Roles { get; set; }
+    public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<Unit> Units { get; set; }
+    public DbSet<UnitMember> UnitMembers { get; set; }
+    public DbSet<UnitOccupancyHistory> UnitOccupancyHistories { get; set; }
+    public DbSet<OtpRequest> OtpRequests { get; set; }
+    public DbSet<MaintenanceSetting> MaintenanceSettings { get; set; }
+    public DbSet<Bill> Bills { get; set; }
+    public DbSet<Payment> Payments { get; set; }
+    public DbSet<Ledger> Ledgers { get; set; }
+    public DbSet<Complaint> Complaints { get; set; }
+    public DbSet<Visitor> Visitors { get; set; }
+    public DbSet<Amenity> Amenities { get; set; }
+    public DbSet<AmenityBooking> AmenityBookings { get; set; }
+    public DbSet<Vendor> Vendors { get; set; }
+    public DbSet<ParkingSlot> ParkingSlots { get; set; }
+    public DbSet<HouseHelp> HouseHelps { get; set; }
+    public DbSet<SosEvent> SosEvents { get; set; }
+    public DbSet<LoginHistory> LoginHistories { get; set; }
+    public DbSet<FailedLoginAttempt> FailedLoginAttempts { get; set; }
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
+    public DbSet<ImportHistory> ImportHistories { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Configure unique constraint for User (SocietyId, Mobile)
+        modelBuilder.Entity<User>()
+            .HasIndex(u => new { u.SocietyId, u.Mobile })
+            .IsUnique()
+            .HasFilter("[SocietyId] IS NOT NULL AND [Mobile] IS NOT NULL");
+
+        // Configure unique constraint for Username
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Username)
+            .IsUnique()
+            .HasFilter("[Username] IS NOT NULL");
+
+        // Configure Role unique constraint per society scope
+        modelBuilder.Entity<Role>()
+            .HasIndex(r => new { r.Name, r.SocietyId })
+            .IsUnique();
+
+        // Configure decimal precision for monetary fields
+        modelBuilder.Entity<MaintenanceSetting>(entity =>
+        {
+            entity.Property(e => e.BaseAmount).HasPrecision(10, 2);
+            entity.Property(e => e.RatePerSqFt).HasPrecision(8, 2);
+            entity.Property(e => e.LateFeeAmount).HasPrecision(10, 2);
+            entity.Property(e => e.LateFeePercentage).HasPrecision(5, 2);
+            entity.Property(e => e.MaxLateFee).HasPrecision(10, 2);
+
+            // Configure string lengths
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.ChargeFrequency).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ChargeType).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.LateFeeType).HasMaxLength(20);
+            entity.Property(e => e.ApplicableToUnits).HasMaxLength(20);
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(100);
+
+            // Configure default values
+            entity.Property(e => e.ChargeFrequency).HasDefaultValue("Monthly");
+            entity.Property(e => e.ChargeType).HasDefaultValue("Fixed");
+            entity.Property(e => e.DueDay).HasDefaultValue(5);
+            entity.Property(e => e.GracePeriodDays).HasDefaultValue(7);
+            entity.Property(e => e.EnableLateFee).HasDefaultValue(true);
+            entity.Property(e => e.LateFeeType).HasDefaultValue("Fixed");
+            entity.Property(e => e.ApplicableToUnits).HasDefaultValue("All");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.AutoGenerateBills).HasDefaultValue(true);
+            entity.Property(e => e.BillGenerationDay).HasDefaultValue(1);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Add unique constraint for society and name
+            entity.HasIndex(e => new { e.SocietyId, e.Name })
+                  .IsUnique()
+                  .HasDatabaseName("IX_MaintenanceSettings_SocietyId_Name");
+        });
+
+        modelBuilder.Entity<Bill>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+            entity.Property(e => e.LateFeeAmount).HasPrecision(10, 2);
+            entity.Property(e => e.TotalAmount).HasPrecision(10, 2);
+
+            // Configure string lengths
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.BillType).HasMaxLength(20);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.BillNumber).HasMaxLength(50);
+
+            // Configure default values
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.BillType).HasDefaultValue("Maintenance");
+            entity.Property(e => e.GeneratedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Add index for bill number uniqueness
+            entity.HasIndex(e => e.BillNumber)
+                  .IsUnique()
+                  .HasFilter("[BillNumber] IS NOT NULL")
+                  .HasDatabaseName("IX_Bills_BillNumber");
+
+            // Add index for society and status
+            entity.HasIndex(e => new { e.SocietyId, e.Status })
+                  .HasDatabaseName("IX_Bills_SocietyId_Status");
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Ledger>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Amenity>(entity =>
+        {
+            entity.Property(e => e.Fee).HasPrecision(10, 2);
+        });
+
+        // Configure default values
+        modelBuilder.Entity<Society>()
+            .Property(s => s.SocietyId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Building>()
+            .Property(b => b.BuildingId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Wing>()
+            .Property(w => w.WingId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.UserId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<UserRole>()
+            .Property(ur => ur.UserRoleId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Unit>()
+            .Property(u => u.UnitId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        // Configure DateTime default values
+        modelBuilder.Entity<Society>()
+            .Property(s => s.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<OtpRequest>()
+            .Property(o => o.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Payment>()
+            .Property(p => p.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Ledger>()
+            .Property(l => l.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Complaint>()
+            .Property(c => c.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<SosEvent>()
+            .Property(s => s.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<LoginHistory>()
+            .Property(l => l.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<FailedLoginAttempt>()
+            .Property(f => f.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Create index for efficient lookups on failed login attempts
+        modelBuilder.Entity<FailedLoginAttempt>()
+            .HasIndex(f => new { f.Mobile, f.SocietyId, f.CreatedAt })
+            .HasDatabaseName("IX_FailedLoginAttempt_Mobile_Society_CreatedAt");
+
+        // Create indexes for refresh token lookups
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(r => r.TokenHash)
+            .HasDatabaseName("IX_RefreshToken_TokenHash");
+
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(r => new { r.UserId, r.CreatedAt })
+            .HasDatabaseName("IX_RefreshToken_User_CreatedAt");
+
+        modelBuilder.Entity<RefreshToken>()
+            .Property(r => r.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Seed initial roles
+        modelBuilder.Entity<Role>().HasData(
+            new Role { RoleId = 1, Name = "SuperAdmin" },
+            new Role { RoleId = 2, Name = "SocietyAdmin" },
+            new Role { RoleId = 3, Name = "Resident" },
+            new Role { RoleId = 4, Name = "Security" }
+        );
+    }
+}

@@ -1,0 +1,573 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Data;
+using Society_Management.Models.DTOs.Auth;
+using Society_Management.Models.Entities;
+using Society_Management.Models.Enums;
+
+namespace Society_Management.Services;
+
+public interface IAuthService
+{
+    Task<OtpResponseDto> RequestOtpAsync(RequestOtpDto request);
+    Task<OtpResponseDto> SendOtpAsync(SendOtpRequestDto request);
+    Task<AuthResponseDto> VerifyOtpAndLoginAsync(VerifyOtpRequestDto request);
+    Task<AuthResponseDto> CredentialLoginAsync(CredentialsLoginRequestDto request);
+    Task<AuthResponseDto> SetUserPasswordAsync(SetPasswordRequestDto request);
+    Task<UserInfoDto?> GetUserInfoAsync(Guid userId);
+    Task<AuthResponseDto> RefreshTokenAsync(string refreshToken);
+    Task<List<LoginHistory>> GetUserLoginHistoryAsync(Guid userId, int take = 10);
+    Task<(bool IsLocked, int RemainingAttempts, DateTime? LockoutUntil)> CheckUserLockoutAsync(string mobile, Guid? societyId);
+}
+
+public class AuthService : IAuthService
+{
+    private readonly SocietyManagementDbContext _context;
+    private readonly IOtpService _otpService;
+    private readonly IJwtService _jwtService;
+    private readonly ILoginHistoryService _loginHistoryService;
+    private readonly IFailedAttemptLockoutService _lockoutService;
+    private readonly ILogger<AuthService> _logger;
+
+    public AuthService(
+        SocietyManagementDbContext context,
+        IOtpService otpService,
+        IJwtService jwtService,
+        ILoginHistoryService loginHistoryService,
+        IFailedAttemptLockoutService lockoutService,
+        ILogger<AuthService> logger)
+    {
+        _context = context;
+        _otpService = otpService;
+        _jwtService = jwtService;
+        _loginHistoryService = loginHistoryService;
+        _lockoutService = lockoutService;
+        _logger = logger;
+    }
+
+    public async Task<OtpResponseDto> RequestOtpAsync(RequestOtpDto request)
+    {
+        try
+        {
+            // Validate request
+            if (string.IsNullOrEmpty(request.Mobile) && string.IsNullOrEmpty(request.Email))
+            {
+                return new OtpResponseDto
+                {
+                    Success = false,
+                    Message = "Either mobile number or email is required"
+                };
+            }
+
+            // For now, focus on mobile OTP
+            if (!string.IsNullOrEmpty(request.Mobile))
+            {
+                // Check if user is locked out due to failed attempts
+                var (isLocked, remainingAttempts, lockoutUntil) = await _lockoutService.CheckLockoutStatusAsync(request.Mobile, request.SocietyId);
+
+                if (isLocked)
+                {
+                    _logger.LogWarning("OTP request blocked due to lockout: Mobile={Mobile}, LockoutUntil={LockoutUntil}", 
+                        request.Mobile, lockoutUntil);
+
+                    return new OtpResponseDto
+                    {
+                        Success = false,
+                        Message = $"Account is locked due to multiple failed attempts. Try again after {lockoutUntil:HH:mm} UTC",
+                        IsLockedOut = true,
+                        LockoutUntil = lockoutUntil,
+                        RemainingAttempts = 0
+                    };
+                }
+
+                // Validate mobile number format (basic validation)
+                if (request.Mobile.Length < 10)
+                {
+                    return new OtpResponseDto
+                    {
+                        Success = false,
+                        Message = "Invalid mobile number format"
+                    };
+                }
+
+                // Check if user exists or needs to be created based on purpose
+                if (request.Purpose.ToUpper() == "REGISTRATION")
+                {
+                    var existingUser = await _context.Users
+                        .FirstOrDefaultAsync(u => u.Mobile == request.Mobile && u.SocietyId == request.SocietyId);
+
+                    if (existingUser != null)
+                    {
+                        return new OtpResponseDto
+                        {
+                            Success = false,
+                            Message = "User already exists with this mobile number"
+                        };
+                    }
+                }
+
+                var result = await _otpService.SendOtpAsync(request);
+
+                // Include lockout information in response
+                if (result.Success)
+                {
+                    result.RemainingAttempts = remainingAttempts;
+                }
+
+                return result;
+            }
+
+            // Email OTP - TODO: Implement email OTP functionality
+            return new OtpResponseDto
+            {
+                Success = false,
+                Message = "Email OTP is not implemented yet"
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RequestOtpAsync");
+            return new OtpResponseDto
+            {
+                Success = false,
+                Message = "An error occurred while processing OTP request"
+            };
+        }
+    }
+
+    public async Task<OtpResponseDto> SendOtpAsync(SendOtpRequestDto request)
+    {
+        try
+        {
+            // Validate mobile number format (basic validation)
+            if (string.IsNullOrEmpty(request.Mobile) || request.Mobile.Length < 10)
+            {
+                return new OtpResponseDto
+                {
+                    Success = false,
+                    Message = "Invalid mobile number"
+                };
+            }
+
+            // Check if user exists or create new user
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.Mobile == request.Mobile && u.SocietyId == request.SocietyId);
+
+            if (user == null && request.SocietyId.HasValue)
+            {
+                // Create new user for existing society
+                user = new User
+                {
+                    UserId = Guid.NewGuid(),
+                    Mobile = request.Mobile,
+                    SocietyId = request.SocietyId,
+                    Status = (byte)UserStatus.Active,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.Users.Add(user);
+                await _context.SaveChangesAsync();
+            }
+
+            var result = await _otpService.SendOtpAsync(request.Mobile, request.SocietyId);
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending OTP for mobile: {Mobile}", request.Mobile);
+            return new OtpResponseDto
+            {
+                Success = false,
+                Message = "An error occurred while sending OTP"
+            };
+        }
+    }
+
+    public async Task<AuthResponseDto> VerifyOtpAndLoginAsync(VerifyOtpRequestDto request)
+    {
+        string? failureReason = null;
+        User? user = null;
+
+        try
+        {
+            // Step 0: Check if user is locked out due to failed attempts
+            var (isLocked, remainingAttempts, lockoutUntil) = await _lockoutService.CheckLockoutStatusAsync(request.Mobile, request.SocietyId);
+
+            if (isLocked)
+            {
+                _logger.LogWarning("Login attempt blocked due to lockout: Mobile={Mobile}, LockoutUntil={LockoutUntil}", 
+                    request.Mobile, lockoutUntil);
+
+                await _loginHistoryService.LogLoginAttemptAsync(new LoginHistoryEntry
+                {
+                    SocietyId = request.SocietyId,
+                    Mobile = request.Mobile,
+                    LoginStatus = "BLOCKED",
+                    FailureReason = "Account locked due to multiple failed attempts",
+                    IpAddress = request.IpAddress,
+                    UserAgent = request.UserAgent,
+                    LoginMethod = "OTP",
+                    DeviceType = request.DeviceType
+                });
+
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = $"Account is locked due to multiple failed attempts. Try again after {lockoutUntil:HH:mm} UTC",
+                    IsLockedOut = true,
+                    LockoutUntil = lockoutUntil,
+                    RemainingAttempts = 0
+                };
+            }
+
+            // Step 1: Verify the OTP
+            var (isValid, remainingOtpAttempts) = await _otpService.VerifyOtpAsync(request.Mobile, request.SocietyId, request.Otp);
+
+            if (!isValid)
+            {
+                failureReason = remainingOtpAttempts > 0 ? "Invalid OTP" : "OTP attempts exceeded";
+
+                // Record failed login attempt
+                await _lockoutService.RecordFailedAttemptAsync(request.Mobile, request.SocietyId, failureReason, request.IpAddress);
+
+                // Log failed attempt
+                await _loginHistoryService.LogLoginAttemptAsync(new LoginHistoryEntry
+                {
+                    SocietyId = request.SocietyId,
+                    Mobile = request.Mobile,
+                    LoginStatus = "FAILED",
+                    FailureReason = failureReason,
+                    IpAddress = request.IpAddress,
+                    UserAgent = request.UserAgent,
+                    LoginMethod = "OTP",
+                    DeviceType = request.DeviceType
+                });
+
+                // Check if this attempt caused a lockout
+                var (newLockStatus, newRemainingAttempts, newLockoutUntil) = await _lockoutService.CheckLockoutStatusAsync(request.Mobile, request.SocietyId);
+
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = newLockStatus 
+                        ? $"Invalid OTP. Account locked until {newLockoutUntil:HH:mm} UTC due to multiple failed attempts"
+                        : remainingOtpAttempts > 0 ? "Invalid OTP" : "Invalid OTP. No attempts remaining.",
+                    RemainingAttempts = newLockStatus ? 0 : newRemainingAttempts,
+                    IsLockedOut = newLockStatus,
+                    LockoutUntil = newLockoutUntil
+                };
+            }
+
+            // Step 2: Get or create user
+            user = await GetOrCreateUserAsync(request);
+
+            if (user == null)
+            {
+                failureReason = "Failed to create or retrieve user";
+                await _lockoutService.RecordFailedAttemptAsync(request.Mobile, request.SocietyId, failureReason, request.IpAddress);
+                await LogFailedLoginAsync(request, failureReason);
+
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = "User creation failed"
+                };
+            }
+
+            // Step 3: Check user status
+            if (user.Status != (byte)UserStatus.Active)
+            {
+                failureReason = "User account is not active";
+                await _lockoutService.RecordFailedAttemptAsync(request.Mobile, request.SocietyId, failureReason, request.IpAddress);
+                await LogFailedLoginAsync(request, failureReason, user.UserId);
+
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = "User account is not active"
+                };
+            }
+
+            // Step 4: Update user profile if additional info provided
+            if (await UpdateUserProfileAsync(user, request))
+            {
+                await _context.SaveChangesAsync();
+            }
+
+            // Step 5: Load user with relations for token generation
+            user = await _context.Users
+                .Include(u => u.Society)
+                .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role)
+                .FirstOrDefaultAsync(u => u.UserId == user.UserId);
+
+            // Step 6: Create user info DTO
+            var userInfo = new UserInfoDto
+            {
+                UserId = user!.UserId,
+                FullName = user.FullName,
+                Mobile = user.Mobile,
+                Email = user.Email,
+                SocietyId = user.SocietyId,
+                SocietyName = user.Society?.Name,
+                Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
+            };
+
+            // Step 7: Generate tokens
+            var token = _jwtService.GenerateToken(userInfo);
+            var refreshToken = _jwtService.GenerateRefreshToken();
+
+            // Step 8: Reset failed attempts on successful login
+            await _lockoutService.ResetFailedAttemptsAsync(request.Mobile, request.SocietyId);
+
+            // Step 9: Log successful login
+            await _loginHistoryService.LogLoginAttemptAsync(new LoginHistoryEntry
+            {
+                UserId = user.UserId,
+                SocietyId = request.SocietyId,
+                Mobile = request.Mobile,
+                Email = request.Email,
+                LoginStatus = "SUCCESS",
+                IpAddress = request.IpAddress,
+                UserAgent = request.UserAgent,
+                LoginMethod = "OTP",
+                DeviceType = request.DeviceType
+            });
+
+            // Step 10: Reset any user-level attempt counters (if applicable)
+            await ResetUserAttemptCountersAsync(user.UserId);
+
+            _logger.LogInformation("User {UserId} logged in successfully via OTP", user.UserId);
+
+            // TODO: Store refresh token in database with expiry
+
+            return new AuthResponseDto
+            {
+                Success = true,
+                Token = token,
+                RefreshToken = refreshToken,
+                User = userInfo,
+                Message = "Login successful",
+                IsLockedOut = false
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during OTP verification for mobile: {Mobile}", request.Mobile);
+
+            // Record system error as failed attempt
+            await _lockoutService.RecordFailedAttemptAsync(request.Mobile, request.SocietyId, "System error", request.IpAddress);
+
+            // Log failed attempt due to system error
+            await LogFailedLoginAsync(request, "System error", user?.UserId);
+
+            return new AuthResponseDto
+            {
+                Success = false,
+                Message = "An error occurred during login"
+            };
+        }
+    }
+
+    private async Task<User?> GetOrCreateUserAsync(VerifyOtpRequestDto request)
+    {
+        try
+        {
+            // Try to find existing user
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.Mobile == request.Mobile && u.SocietyId == request.SocietyId);
+
+            if (user != null)
+            {
+                return user;
+            }
+
+            // Create new user if not found
+            if (request.SocietyId.HasValue)
+            {
+                user = new User
+                {
+                    UserId = Guid.NewGuid(),
+                    Mobile = request.Mobile,
+                    FullName = request.FullName,
+                    Email = request.Email,
+                    SocietyId = request.SocietyId,
+                    Status = (byte)UserStatus.Active,
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                _context.Users.Add(user);
+
+                // Assign default resident role for new users
+                await AssignDefaultRoleAsync(user);
+
+                await _context.SaveChangesAsync();
+
+                _logger.LogInformation("New user created: {UserId} for mobile: {Mobile}", 
+                    user.UserId, request.Mobile);
+
+                return user;
+            }
+
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting or creating user for mobile: {Mobile}", request.Mobile);
+            return null;
+        }
+    }
+
+    private async Task<bool> UpdateUserProfileAsync(User user, VerifyOtpRequestDto request)
+    {
+        bool updated = false;
+
+        try
+        {
+            // Update full name if provided and not already set
+            if (!string.IsNullOrEmpty(request.FullName) && string.IsNullOrEmpty(user.FullName))
+            {
+                user.FullName = request.FullName.Trim();
+                updated = true;
+            }
+
+            // Update email if provided and not already set
+            if (!string.IsNullOrEmpty(request.Email) && string.IsNullOrEmpty(user.Email))
+            {
+                user.Email = request.Email.Trim();
+                updated = true;
+            }
+
+            if (updated)
+            {
+                _logger.LogInformation("Updated profile for user: {UserId}", user.UserId);
+            }
+
+            return updated;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error updating user profile for user: {UserId}", user.UserId);
+            return false;
+        }
+    }
+
+    private async Task AssignDefaultRoleAsync(User user)
+    {
+        try
+        {
+            // Assign default "Resident" role to new users
+            var residentRole = await _context.Roles
+                .FirstOrDefaultAsync(r => r.Name == "Resident");
+
+            if (residentRole != null)
+            {
+                var userRole = new UserRole
+                {
+                    UserRoleId = Guid.NewGuid(),
+                    UserId = user.UserId,
+                    RoleId = residentRole.RoleId,
+                    SocietyId = user.SocietyId
+                };
+
+                _context.UserRoles.Add(userRole);
+                _logger.LogInformation("Assigned Resident role to user: {UserId}", user.UserId);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error assigning default role to user: {UserId}", user.UserId);
+        }
+    }
+
+    private async Task ResetUserAttemptCountersAsync(Guid userId)
+    {
+        try
+        {
+            // Here you can reset any user-level attempt counters
+            // For example, failed login attempts, password reset attempts, etc.
+            // The OTP attempt counter is already handled by the OtpService
+
+            _logger.LogDebug("Reset attempt counters for user: {UserId}", userId);
+            await Task.CompletedTask;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error resetting attempt counters for user: {UserId}", userId);
+        }
+    }
+
+    private async Task LogFailedLoginAsync(VerifyOtpRequestDto request, string reason, Guid? userId = null)
+    {
+        try
+        {
+            await _loginHistoryService.LogLoginAttemptAsync(new LoginHistoryEntry
+            {
+                UserId = userId,
+                SocietyId = request.SocietyId,
+                Mobile = request.Mobile,
+                Email = request.Email,
+                LoginStatus = "FAILED",
+                FailureReason = reason,
+                IpAddress = request.IpAddress,
+                UserAgent = request.UserAgent,
+                LoginMethod = "OTP",
+                DeviceType = request.DeviceType
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error logging failed login attempt");
+        }
+    }
+
+    public async Task<UserInfoDto?> GetUserInfoAsync(Guid userId)
+    {
+        try
+        {
+            var user = await _context.Users
+                .Include(u => u.Society)
+                .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role)
+                .FirstOrDefaultAsync(u => u.UserId == userId);
+
+            if (user == null) return null;
+
+            return new UserInfoDto
+            {
+                UserId = user.UserId,
+                FullName = user.FullName,
+                Mobile = user.Mobile,
+                Email = user.Email,
+                SocietyId = user.SocietyId,
+                SocietyName = user.Society?.Name,
+                Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting user info for userId: {UserId}", userId);
+            return null;
+        }
+    }
+
+    public async Task<AuthResponseDto> RefreshTokenAsync(string refreshToken)
+    {
+        // TODO: Implement refresh token logic with database storage
+        // For now, return not implemented
+        return new AuthResponseDto
+        {
+            Success = false,
+            Message = "Refresh token functionality not implemented yet"
+        };
+    }
+
+    public async Task<List<LoginHistory>> GetUserLoginHistoryAsync(Guid userId, int take = 10)
+    {
+        return await _loginHistoryService.GetUserLoginHistoryAsync(userId, take);
+    }
+
+    public async Task<(bool IsLocked, int RemainingAttempts, DateTime? LockoutUntil)> CheckUserLockoutAsync(string mobile, Guid? societyId)
+    {
+        return await _lockoutService.CheckLockoutStatusAsync(mobile, societyId);
+    }
+}

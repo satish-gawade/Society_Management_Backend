@@ -1,0 +1,572 @@
+### T0046 Visitor Entry System - Test Script
+### Use with REST Client extension in VS Code or any HTTP client
+
+@baseUrl = http://localhost:5000
+@societyId = 3fa85f64-5717-4562-b3fc-2c963f66afa6
+@unitId = 3fa85f64-5717-4562-b3fc-2c963f66afa7
+@securityToken = your_security_guard_jwt_token
+@residentToken = your_resident_jwt_token
+
+### ==========================================
+### 1. TEST: Basic Visitor Entry (New Pass Format)
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "name": "John Doe",
+  "mobile": "9876543210",
+  "email": "john@example.com",
+  "purpose": "Guest",
+  "purposeDetails": "Birthday party invitation",
+  "numberOfVisitors": 1,
+  "vehicleType": "Car",
+  "vehicleNumber": "MH12AB1234",
+  "photoBase64": "/9j/4AAQSkZJRgABAQEAYABgAAD...",
+  "idProofType": "Aadhaar",
+  "idProofNumber": "1234567890",
+  "carryingItems": false,
+  "entryGate": "Main Gate",
+  "bodyTemperature": 98.6,
+  "healthDeclarationDone": true
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "passNumber": "VIS-202501-00001",  <- NEW FORMAT
+###   "visitorName": "John Doe",
+###   "entryTime": "2025-01-15T10:30:00Z",
+###   "requiresApproval": true
+### }
+
+### ==========================================
+### 2. TEST: Second Visitor (Sequential Number)
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "name": "Jane Smith",
+  "mobile": "9876543211",
+  "purpose": "Delivery",
+  "companyName": "Amazon",
+  "carryingItems": true,
+  "itemsDescription": "2 packages",
+  "entryGate": "Side Gate"
+}
+
+### Expected: passNumber = "VIS-202501-00002"
+
+### ==========================================
+### 3. TEST: Blacklisted Visitor (Entry Blocked)
+### ==========================================
+
+# First, add to blacklist
+POST {{baseUrl}}/api/visitors/blacklist
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "societyId": "{{societyId}}",
+  "mobile": "9999999999",
+  "name": "Suspicious Person",
+  "reason": "Previously caused disturbance",
+  "remarks": "Do not allow entry"
+}
+
+###
+
+# Now try to check in blacklisted visitor
+POST {{baseUrl}}/api/visitors/entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "name": "Suspicious Person",
+  "mobile": "9999999999",
+  "purpose": "Guest",
+  "entryGate": "Main Gate"
+}
+
+### Expected Response:
+### {
+###   "success": false,
+###   "message": "Visitor is blacklisted",
+###   "isBlacklisted": true,
+###   "blacklistReason": "Previously caused disturbance"
+### }
+
+### ==========================================
+### 4. TEST: Pre-Approved Visitor with QR Code
+### ==========================================
+
+# Step 1: Resident creates pre-approval
+POST {{baseUrl}}/api/visitors/pre-approval
+Authorization: Bearer {{residentToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "visitorName": "Alice Williams",
+  "visitorMobile": "9876543212",
+  "purpose": "Guest",
+  "expectedDate": "2025-01-15",
+  "expectedTimeFrom": "14:00",
+  "expectedTimeTo": "18:00",
+  "expectedCount": 1,
+  "expectVehicle": true,
+  "expectedVehicleNumber": "MH12CD5678",
+  "autoApprove": true,
+  "generateQrCode": true,
+  "instructions": "Friend coming for lunch",
+  "maxUsageCount": 1
+}
+
+### Response includes:
+### - preApprovalId
+### - accessToken
+### - shortCode (6 digits)
+### - qrCodeUrl
+
+### @name CreatePreApproval
+###
+
+# Step 2: Security scans QR code and checks in
+@preApprovalToken = {{CreatePreApproval.response.body.accessToken}}
+
+POST {{baseUrl}}/api/visitors/qr/scan-entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "societyId": "{{societyId}}",
+  "qrContent": "{{preApprovalToken}}",
+  "vehicleNumber": "MH12CD5678",
+  "photoBase64": "/9j/4AAQSkZJRgABAQEAYABgAAD...",
+  "entryGate": "Main Gate"
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "passNumber": "VIS-202501-00003",
+###   "isPreApproved": true,
+###   "autoApproved": true,
+###   "requiresApproval": false
+### }
+
+### ==========================================
+### 5. TEST: Frequent Visitor (Auto-Entry)
+### ==========================================
+
+# Step 1: Register frequent visitor
+POST {{baseUrl}}/api/visitors/frequent
+Authorization: Bearer {{residentToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "name": "Daily Maid",
+  "mobile": "9876543213",
+  "purpose": "Service",
+  "relationship": "HousehelpMaid",
+  "backgroundVerified": true,
+  "validFrom": "2025-01-01",
+  "validUntil": "2025-12-31",
+  "allowedDays": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+  "allowedTimeFrom": "09:00",
+  "allowedTimeTo": "12:00",
+  "remarks": "Regular maid service"
+}
+
+### @name RegisterFrequentVisitor
+###
+
+# Step 2: Check in frequent visitor (auto-approved)
+@frequentVisitorId = {{RegisterFrequentVisitor.response.body.frequentVisitorId}}
+
+POST {{baseUrl}}/api/visitors/entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "name": "Daily Maid",
+  "mobile": "9876543213",
+  "purpose": "Service",
+  "frequentVisitorId": "{{frequentVisitorId}}",
+  "entryGate": "Servant Entrance"
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "passNumber": "VIS-202501-00004",
+###   "isFrequentVisitor": true,
+###   "requiresApproval": false
+### }
+
+### ==========================================
+### 6. TEST: Quick Delivery Entry
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/quick/delivery
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "deliveryPersonName": "Delivery Guy",
+  "mobile": "9876543214",
+  "companyName": "Swiggy",
+  "itemsDescription": "Food order",
+  "entryGate": "Main Gate"
+}
+
+### Expected: passNumber = "VIS-202501-00005"
+
+### ==========================================
+### 7. TEST: Visitor Exit (Checkout)
+### ==========================================
+
+@visitorId = your_visitor_id_here
+
+PUT {{baseUrl}}/api/visitors/{{visitorId}}/exit
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "exitGate": "Main Gate",
+  "securityRemarks": "Visitor left peacefully"
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "passNumber": "VIS-202501-00001",
+###   "entryTime": "2025-01-15T10:30:00Z",
+###   "exitTime": "2025-01-15T12:45:00Z",
+###   "duration": "2 hours 15 minutes",
+###   "durationMinutes": 135
+### }
+
+### ==========================================
+### 8. TEST: Bulk Visitor Checkout
+### ==========================================
+
+PUT {{baseUrl}}/api/visitors/exit/bulk
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "visitorIds": [
+    "visitor-guid-1",
+    "visitor-guid-2",
+    "visitor-guid-3"
+  ],
+  "exitGate": "Main Gate",
+  "securityRemarks": "End of day bulk checkout"
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "totalRequested": 3,
+###   "successCount": 3,
+###   "failedCount": 0,
+###   "message": "All 3 visitors checked out successfully"
+### }
+
+### ==========================================
+### 9. TEST: Search Visitors by Pass Number
+### ==========================================
+
+GET {{baseUrl}}/api/visitors/search?searchText=VIS-202501-00001
+Authorization: Bearer {{securityToken}}
+
+### Expected: Returns visitor with matching pass number
+
+### ==========================================
+### 10. TEST: Get Currently In Visitors
+### ==========================================
+
+GET {{baseUrl}}/api/visitors/currently-in?societyId={{societyId}}
+Authorization: Bearer {{securityToken}}
+
+### Expected: List of visitors currently in the society
+
+### ==========================================
+### 11. TEST: Resident Approval Workflow
+### ==========================================
+
+# Step 1: Get pending approvals for unit
+GET {{baseUrl}}/api/visitors/pending-approvals/{{unitId}}
+Authorization: Bearer {{residentToken}}
+
+### @name GetPendingApprovals
+###
+
+# Step 2: Approve a visitor
+@pendingVisitorId = {{GetPendingApprovals.response.body.0.visitorId}}
+
+POST {{baseUrl}}/api/visitors/{{pendingVisitorId}}/approve
+Authorization: Bearer {{residentToken}}
+Content-Type: application/json
+
+{
+  "approve": true,
+  "parkingSlot": "P-101",
+  "instructions": "Please park in designated slot"
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "message": "Visitor approved",
+###   "approved": true
+### }
+
+### ==========================================
+### 12. TEST: Send Approval Notification (SMS/Email)
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/{{visitorId}}/send-approval
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+### Expected: SMS/Email sent to resident with approval link
+
+### ==========================================
+### 13. TEST: Visitor Statistics
+### ==========================================
+
+GET {{baseUrl}}/api/visitors/statistics?societyId={{societyId}}&fromDate=2025-01-01&toDate=2025-01-31
+Authorization: Bearer {{securityToken}}
+
+### Expected Response:
+### {
+###   "totalVisitors": 1250,
+###   "currentlyIn": 45,
+###   "averageStayMinutes": 120,
+###   "purposeBreakdown": {
+###     "Guest": 800,
+###     "Delivery": 300,
+###     "Service": 150
+###   },
+###   "dailyTrend": [...]
+### }
+
+### ==========================================
+### 14. TEST: Gate Activity Summary
+### ==========================================
+
+GET {{baseUrl}}/api/visitors/gate-activity?societyId={{societyId}}
+Authorization: Bearer {{securityToken}}
+
+### Expected: Activity breakdown by gate
+
+### ==========================================
+### 15. TEST: Generate Visitor Report
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/reports/generate
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "societyId": "{{societyId}}",
+  "reportType": "Daily",
+  "fromDate": "2025-01-15",
+  "toDate": "2025-01-15",
+  "includePhotos": true,
+  "groupBy": "Purpose"
+}
+
+### Expected: Detailed report with all visitor entries
+
+### ==========================================
+### 16. TEST: Export Report to Excel
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/reports/export
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "societyId": "{{societyId}}",
+  "fromDate": "2025-01-01",
+  "toDate": "2025-01-31",
+  "format": "Excel",
+  "includeDetails": true
+}
+
+### Expected: Excel file download with visitor data
+
+### ==========================================
+### 17. TEST: Get Blacklist
+### ==========================================
+
+GET {{baseUrl}}/api/visitors/blacklist?societyId={{societyId}}
+Authorization: Bearer {{securityToken}}
+
+### Expected: List of blacklisted visitors
+
+### ==========================================
+### 18. TEST: Remove from Blacklist
+### ==========================================
+
+@blacklistId = blacklist-entry-guid
+
+DELETE {{baseUrl}}/api/visitors/blacklist/{{blacklistId}}
+Authorization: Bearer {{securityToken}}
+
+### Expected: Blacklist entry removed
+
+### ==========================================
+### 19. TEST: QR Code Lookup
+### ==========================================
+
+POST {{baseUrl}}/api/visitors/qr/lookup
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "societyId": "{{societyId}}",
+  "qrContent": "pre-approval-token-or-short-code"
+}
+
+### Expected Response:
+### {
+###   "success": true,
+###   "type": "PreApproval",
+###   "visitorName": "Alice Williams",
+###   "unitNumber": "101",
+###   "isValid": true,
+###   "expectedDate": "2025-01-15"
+### }
+
+### ==========================================
+### 20. TEST: Get Visitor Details
+### ==========================================
+
+GET {{baseUrl}}/api/visitors/{{visitorId}}
+Authorization: Bearer {{securityToken}}
+
+### Expected: Complete visitor details with photo URL
+
+### ==========================================
+### VERIFICATION QUERIES (SQL)
+### ==========================================
+
+### Query 1: Check Pass Number Format
+### SELECT TOP 10 PassNumber, Name, EntryTime, Status
+### FROM Visitor
+### WHERE PassNumber LIKE 'VIS-%'
+### ORDER BY EntryTime DESC;
+
+### Expected Result: All new entries have format VIS-202501-00001
+
+### Query 2: Check Monthly Sequence
+### SELECT * FROM VisitorPassSequence
+### WHERE SocietyId = @societyId
+### ORDER BY SequenceDate DESC;
+
+### Expected: Prefix = 'VIS', monthly date, sequential LastSequence
+
+### Query 3: Check Blacklist Enforcement
+### SELECT v.PassNumber, v.Name, v.Mobile, v.Status, b.Reason
+### FROM Visitor v
+### LEFT JOIN VisitorBlacklist b ON v.Mobile = b.Mobile
+### WHERE b.Status = 'Active';
+
+### Expected: No active blacklisted visitors should have Status = 'CheckedIn'
+
+### Query 4: Check Pre-Approval Usage
+### SELECT pa.ShortCode, pa.VisitorName, pa.Status, pa.CurrentUsageCount,
+###        v.PassNumber, v.EntryTime
+### FROM VisitorPreApproval pa
+### LEFT JOIN Visitor v ON v.PreApprovalId = pa.PreApprovalId
+### WHERE pa.Status = 'Used';
+
+### Expected: Used pre-approvals have associated visitor entries
+
+### Query 5: Check Photo URLs
+### SELECT PassNumber, Name, PhotoUrl
+### FROM Visitor
+### WHERE PhotoUrl IS NOT NULL
+### ORDER BY EntryTime DESC;
+
+### Expected: Photo URLs point to blob storage
+
+### Query 6: Check Currently In Visitors
+### SELECT PassNumber, Name, Mobile, EntryTime, 
+###        DATEDIFF(MINUTE, EntryTime, GETUTCDATE()) as MinutesInside
+### FROM Visitor
+### WHERE Status = 'CheckedIn' AND ExitTime IS NULL;
+
+### Expected: List of visitors currently inside
+
+### ==========================================
+### PERFORMANCE TEST: Bulk Entry
+### ==========================================
+
+# Create 100 visitors sequentially (simulate busy gate)
+# Expected pass numbers: VIS-202501-00001 to VIS-202501-00100
+# Time: <200ms per entry (including photo upload)
+
+### ==========================================
+### EDGE CASES
+### ==========================================
+
+# Test 1: Month Rollover
+# - Last visitor of Jan: VIS-202501-99999
+# - First visitor of Feb: VIS-202502-00001
+
+# Test 2: Invalid Mobile Format
+POST {{baseUrl}}/api/visitors/entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "unitId": "{{unitId}}",
+  "name": "Test Visitor",
+  "mobile": "123",  # Invalid - too short
+  "purpose": "Guest"
+}
+
+### Expected: 400 Bad Request with validation error
+
+# Test 3: Missing Required Fields
+POST {{baseUrl}}/api/visitors/entry
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "name": "Test Visitor"
+  # Missing unitId and mobile
+}
+
+### Expected: 400 Bad Request with validation errors
+
+# Test 4: Checkout Non-Existent Visitor
+PUT {{baseUrl}}/api/visitors/99999999-9999-9999-9999-999999999999/exit
+Authorization: Bearer {{securityToken}}
+Content-Type: application/json
+
+{
+  "exitGate": "Main Gate"
+}
+
+### Expected: 404 Not Found
+
+### ==========================================
+### END OF TEST SCRIPT
+### ==========================================

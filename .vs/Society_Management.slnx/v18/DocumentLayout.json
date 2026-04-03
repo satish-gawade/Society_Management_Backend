@@ -1,0 +1,445 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0046_visitor_entry_analysis.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0046_visitor_entry_analysis.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0067_vendor_contract_lifecycle_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0067_vendor_contract_lifecycle_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0046_implementation_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0046_implementation_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0066_vendor_registration_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0066_vendor_registration_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0069_work_order_status_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0069_work_order_status_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0063_message_acknowledgment_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0063_message_acknowledgment_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0017_unit_delete_soft_rules_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0017_unit_delete_soft_rules_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0061_preview_audience_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0061_preview_audience_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0055_complaint_assignment_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0055_complaint_assignment_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0048_visitor_notification_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0048_visitor_notification_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0051_visitor_analytics_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0051_visitor_analytics_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0041_receipt_download_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0041_receipt_download_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0023_add_unit_members_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0023_add_unit_members_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0030_import_progress_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0030_import_progress_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0027_user_import_template_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0027_user_import_template_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0005_login_audit_logging_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0005_login_audit_logging_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0007_profile_update_with_photo_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0007_profile_update_with_photo_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\all_tasks_final_summary.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\all_tasks_final_summary.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0008_mobile_update_with_otp_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0008_mobile_update_with_otp_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0006_user_profile_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0006_user_profile_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0054_complaint_management_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0054_complaint_management_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\quick_reference_guide.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\quick_reference_guide.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0045_preapproval_validation_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0045_preapproval_validation_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0038_webhook_implementation_summary.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0038_webhook_implementation_summary.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0038_webhook_test_script.http||{5703B403-55E7-4C63-8C88-A8F52C7A45C5}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0038_webhook_test_script.http||{5703B403-55E7-4C63-8C88-A8F52C7A45C5}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 2,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 23,
+              "Title": "T0038_WEBHOOK_IMPLEMENTATION_SUMMARY.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0038_WEBHOOK_IMPLEMENTATION_SUMMARY.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0038_WEBHOOK_IMPLEMENTATION_SUMMARY.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0038_WEBHOOK_IMPLEMENTATION_SUMMARY.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0038_WEBHOOK_IMPLEMENTATION_SUMMARY.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:17.091Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "T0046_IMPLEMENTATION_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0046_IMPLEMENTATION_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0046_IMPLEMENTATION_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0046_IMPLEMENTATION_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0046_IMPLEMENTATION_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:17.025Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "T0046_VISITOR_ENTRY_ANALYSIS.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0046_VISITOR_ENTRY_ANALYSIS.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0046_VISITOR_ENTRY_ANALYSIS.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0046_VISITOR_ENTRY_ANALYSIS.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0046_VISITOR_ENTRY_ANALYSIS.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.96Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "T0067_VENDOR_CONTRACT_LIFECYCLE_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0067_VENDOR_CONTRACT_LIFECYCLE_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0067_VENDOR_CONTRACT_LIFECYCLE_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0067_VENDOR_CONTRACT_LIFECYCLE_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0067_VENDOR_CONTRACT_LIFECYCLE_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.341Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 24,
+              "Title": "T0038_WEBHOOK_TEST_SCRIPT.http",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0038_WEBHOOK_TEST_SCRIPT.http",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0038_WEBHOOK_TEST_SCRIPT.http",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0038_WEBHOOK_TEST_SCRIPT.http",
+              "RelativeToolTip": "Society_Management\\Docs\\T0038_WEBHOOK_TEST_SCRIPT.http",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.003502|",
+              "WhenOpened": "2026-03-27T14:08:17.158Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 22,
+              "Title": "T0045_PREAPPROVAL_VALIDATION_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0045_PREAPPROVAL_VALIDATION_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0045_PREAPPROVAL_VALIDATION_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0045_PREAPPROVAL_VALIDATION_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0045_PREAPPROVAL_VALIDATION_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.895Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 21,
+              "Title": "QUICK_REFERENCE_GUIDE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\QUICK_REFERENCE_GUIDE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\QUICK_REFERENCE_GUIDE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\QUICK_REFERENCE_GUIDE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\QUICK_REFERENCE_GUIDE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.831Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 20,
+              "Title": "T0054_COMPLAINT_MANAGEMENT_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0054_COMPLAINT_MANAGEMENT_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0054_COMPLAINT_MANAGEMENT_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0054_COMPLAINT_MANAGEMENT_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0054_COMPLAINT_MANAGEMENT_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.762Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 19,
+              "Title": "T0006_USER_PROFILE_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0006_USER_PROFILE_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0006_USER_PROFILE_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0006_USER_PROFILE_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0006_USER_PROFILE_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.475Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 18,
+              "Title": "T0008_MOBILE_UPDATE_WITH_OTP_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0008_MOBILE_UPDATE_WITH_OTP_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0008_MOBILE_UPDATE_WITH_OTP_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0008_MOBILE_UPDATE_WITH_OTP_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0008_MOBILE_UPDATE_WITH_OTP_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.406Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 17,
+              "Title": "ALL_TASKS_FINAL_SUMMARY.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\ALL_TASKS_FINAL_SUMMARY.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\ALL_TASKS_FINAL_SUMMARY.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\ALL_TASKS_FINAL_SUMMARY.md",
+              "RelativeToolTip": "Society_Management\\Docs\\ALL_TASKS_FINAL_SUMMARY.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.339Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 16,
+              "Title": "T0007_PROFILE_UPDATE_WITH_PHOTO_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0007_PROFILE_UPDATE_WITH_PHOTO_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0007_PROFILE_UPDATE_WITH_PHOTO_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0007_PROFILE_UPDATE_WITH_PHOTO_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0007_PROFILE_UPDATE_WITH_PHOTO_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.272Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 15,
+              "Title": "T0005_LOGIN_AUDIT_LOGGING_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0005_LOGIN_AUDIT_LOGGING_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0005_LOGIN_AUDIT_LOGGING_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0005_LOGIN_AUDIT_LOGGING_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0005_LOGIN_AUDIT_LOGGING_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.205Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 14,
+              "Title": "T0027_USER_IMPORT_TEMPLATE_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0027_USER_IMPORT_TEMPLATE_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0027_USER_IMPORT_TEMPLATE_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0027_USER_IMPORT_TEMPLATE_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0027_USER_IMPORT_TEMPLATE_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.138Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 13,
+              "Title": "T0030_IMPORT_PROGRESS_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0030_IMPORT_PROGRESS_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0030_IMPORT_PROGRESS_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0030_IMPORT_PROGRESS_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0030_IMPORT_PROGRESS_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.07Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 12,
+              "Title": "T0023_ADD_UNIT_MEMBERS_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0023_ADD_UNIT_MEMBERS_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0023_ADD_UNIT_MEMBERS_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0023_ADD_UNIT_MEMBERS_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0023_ADD_UNIT_MEMBERS_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:16.003Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 11,
+              "Title": "T0041_RECEIPT_DOWNLOAD_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0041_RECEIPT_DOWNLOAD_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0041_RECEIPT_DOWNLOAD_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0041_RECEIPT_DOWNLOAD_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0041_RECEIPT_DOWNLOAD_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.937Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 10,
+              "Title": "T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.872Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 9,
+              "Title": "T0048_VISITOR_NOTIFICATION_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0048_VISITOR_NOTIFICATION_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0048_VISITOR_NOTIFICATION_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0048_VISITOR_NOTIFICATION_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0048_VISITOR_NOTIFICATION_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.806Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
+              "Title": "T0055_COMPLAINT_ASSIGNMENT_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0055_COMPLAINT_ASSIGNMENT_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0055_COMPLAINT_ASSIGNMENT_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0055_COMPLAINT_ASSIGNMENT_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0055_COMPLAINT_ASSIGNMENT_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.74Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "T0061_PREVIEW_AUDIENCE_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0061_PREVIEW_AUDIENCE_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0061_PREVIEW_AUDIENCE_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0061_PREVIEW_AUDIENCE_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0061_PREVIEW_AUDIENCE_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.677Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "T0017_UNIT_DELETE_SOFT_RULES_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0017_UNIT_DELETE_SOFT_RULES_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0017_UNIT_DELETE_SOFT_RULES_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0017_UNIT_DELETE_SOFT_RULES_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0017_UNIT_DELETE_SOFT_RULES_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.611Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "T0063_MESSAGE_ACKNOWLEDGMENT_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0063_MESSAGE_ACKNOWLEDGMENT_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0063_MESSAGE_ACKNOWLEDGMENT_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0063_MESSAGE_ACKNOWLEDGMENT_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0063_MESSAGE_ACKNOWLEDGMENT_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.547Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "T0069_WORK_ORDER_STATUS_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0069_WORK_ORDER_STATUS_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0069_WORK_ORDER_STATUS_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0069_WORK_ORDER_STATUS_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0069_WORK_ORDER_STATUS_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.481Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "T0066_VENDOR_REGISTRATION_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0066_VENDOR_REGISTRATION_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0066_VENDOR_REGISTRATION_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0066_VENDOR_REGISTRATION_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0066_VENDOR_REGISTRATION_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T14:08:15.416Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

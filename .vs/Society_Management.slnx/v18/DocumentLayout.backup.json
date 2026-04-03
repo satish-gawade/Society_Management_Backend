@@ -1,0 +1,139 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\master_task_summary.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\master_task_summary.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\all_tasks_quick_reference.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\all_tasks_quick_reference.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0039_payment_receipt_id_generator_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0039_payment_receipt_id_generator_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0036_bill_pdf_generator_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0036_bill_pdf_generator_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\services\\receiptgenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\services\\receiptgenerationservice.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\controllers\\visitorscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\controllers\\visitorscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|c:\\users\\mounika.chakali\\downloads\\society_management-api\\society_management-api\\society_management\\docs\\t0051_visitor_analytics_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}",
+      "RelativeMoniker": "D:0:0:{D149F63E-ABEB-2E8B-2C67-86E2F3E50270}|Society_Management\\Society_Management.csproj|solutionrelative:society_management\\docs\\t0051_visitor_analytics_complete.md||{EFC0BB08-EA7D-40C6-A696-C870411A895B}"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 3,
+          "Children": [
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0051_VISITOR_ANALYTICS_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAALwFAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T11:12:02.901Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "VisitorsController.cs",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Controllers\\VisitorsController.cs",
+              "RelativeDocumentMoniker": "Society_Management\\Controllers\\VisitorsController.cs",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Controllers\\VisitorsController.cs",
+              "RelativeToolTip": "Society_Management\\Controllers\\VisitorsController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAxwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-27T11:07:14.698Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "ALL_TASKS_QUICK_REFERENCE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\ALL_TASKS_QUICK_REFERENCE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\ALL_TASKS_QUICK_REFERENCE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\ALL_TASKS_QUICK_REFERENCE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\ALL_TASKS_QUICK_REFERENCE.md",
+              "ViewState": "AgIAAMcAAAAAAAAAAAAwwAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T10:57:06.169Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "MASTER_TASK_SUMMARY.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\MASTER_TASK_SUMMARY.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\MASTER_TASK_SUMMARY.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\MASTER_TASK_SUMMARY.md",
+              "RelativeToolTip": "Society_Management\\Docs\\MASTER_TASK_SUMMARY.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T10:56:34.573Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "T0039_PAYMENT_RECEIPT_ID_GENERATOR_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0039_PAYMENT_RECEIPT_ID_GENERATOR_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0039_PAYMENT_RECEIPT_ID_GENERATOR_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0039_PAYMENT_RECEIPT_ID_GENERATOR_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0039_PAYMENT_RECEIPT_ID_GENERATOR_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAI0DAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T11:03:09.524Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "ReceiptGenerationService.cs",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Services\\ReceiptGenerationService.cs",
+              "RelativeDocumentMoniker": "Society_Management\\Services\\ReceiptGenerationService.cs",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Services\\ReceiptGenerationService.cs",
+              "RelativeToolTip": "Society_Management\\Services\\ReceiptGenerationService.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-03-27T10:59:54.174Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "T0036_BILL_PDF_GENERATOR_COMPLETE.md",
+              "DocumentMoniker": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0036_BILL_PDF_GENERATOR_COMPLETE.md",
+              "RelativeDocumentMoniker": "Society_Management\\Docs\\T0036_BILL_PDF_GENERATOR_COMPLETE.md",
+              "ToolTip": "C:\\Users\\Mounika.Chakali\\Downloads\\Society_Management-api\\Society_Management-api\\Society_Management\\Docs\\T0036_BILL_PDF_GENERATOR_COMPLETE.md",
+              "RelativeToolTip": "Society_Management\\Docs\\T0036_BILL_PDF_GENERATOR_COMPLETE.md",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAADUEAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001818|",
+              "WhenOpened": "2026-03-27T10:56:16.804Z",
+              "EditorCaption": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

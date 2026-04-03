@@ -1,0 +1,298 @@
+﻿using Azure.Storage.Blobs;
+using Azure.Storage.Blobs.Models;
+using Azure.Storage.Sas;
+using Microsoft.Extensions.Options;
+using Society_Management.Models.Configuration;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+using SixLabors.ImageSharp.Formats.Jpeg;
+
+namespace Society_Management.Services;
+
+public interface IBlobStorageService
+{
+    Task<string?> UploadProfilePhotoAsync(IFormFile file, Guid userId);
+    Task<string?> GenerateSasUrlAsync(string blobName, TimeSpan? expiry = null);
+    Task<bool> DeleteProfilePhotoAsync(string blobUrl);
+    Task<bool> DeleteProfilePhotoByUserIdAsync(Guid userId);
+    bool ValidateImageFile(IFormFile file, out List<string> errors);
+    Task<Stream?> ProcessImageAsync(Stream imageStream, int maxWidth = 800, int maxHeight = 800, int quality = 85);
+}
+
+public class BlobStorageService : IBlobStorageService
+{
+    private readonly BlobServiceClient _blobServiceClient;
+    private readonly BlobStorageSettings _settings;
+    private readonly ILogger<BlobStorageService> _logger;
+
+    public BlobStorageService(
+        BlobServiceClient blobServiceClient,
+        IOptions<BlobStorageSettings> settings,
+        ILogger<BlobStorageService> logger)
+    {
+        _blobServiceClient = blobServiceClient;
+        _settings = settings.Value;
+        _logger = logger;
+    }
+
+    public async Task<string?> UploadProfilePhotoAsync(IFormFile file, Guid userId)
+    {
+        try
+        {
+            // Validate the image file
+            if (!ValidateImageFile(file, out var validationErrors))
+            {
+                _logger.LogWarning("Image validation failed for user {UserId}: {Errors}", 
+                    userId, string.Join(", ", validationErrors));
+                return null;
+            }
+
+            // Get or create container
+            var containerClient = _blobServiceClient.GetBlobContainerClient(_settings.ProfilePhotosContainer);
+            await containerClient.CreateIfNotExistsAsync(PublicAccessType.None);
+
+            // Delete existing profile photo for this user
+            await DeleteProfilePhotoByUserIdAsync(userId);
+
+            // Generate unique blob name
+            var fileExtension = Path.GetExtension(file.FileName).ToLowerInvariant();
+            var blobName = $"{userId}/{DateTime.UtcNow.Ticks}{fileExtension}";
+            var blobClient = containerClient.GetBlobClient(blobName);
+
+            // Process and optimize the image
+            using var originalStream = file.OpenReadStream();
+            using var processedStream = await ProcessImageAsync(
+                originalStream, 
+                _settings.ProcessedImageMaxWidth, 
+                _settings.ProcessedImageMaxHeight, 
+                _settings.ImageQuality);
+            
+            if (processedStream == null)
+            {
+                _logger.LogError("Failed to process image for user {UserId}", userId);
+                return null;
+            }
+
+            // Set blob metadata and headers
+            var blobHeaders = new BlobHttpHeaders
+            {
+                ContentType = "image/jpeg", // Always convert to JPEG after processing
+                CacheControl = "public, max-age=31536000" // Cache for 1 year
+            };
+
+            var metadata = new Dictionary<string, string>
+            {
+                ["userId"] = userId.ToString(),
+                ["uploadedAt"] = DateTime.UtcNow.ToString("O"),
+                ["originalFileName"] = file.FileName,
+                ["processedSize"] = processedStream.Length.ToString()
+            };
+
+            // Upload to blob storage
+            processedStream.Position = 0;
+            await blobClient.UploadAsync(processedStream, new BlobUploadOptions
+            {
+                HttpHeaders = blobHeaders,
+                Metadata = metadata,
+                AccessTier = AccessTier.Hot
+            });
+
+            _logger.LogInformation("Profile photo uploaded successfully for user {UserId}: {BlobName}", 
+                userId, blobName);
+
+            return blobClient.Uri.ToString();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error uploading profile photo for user {UserId}", userId);
+            return null;
+        }
+    }
+
+    public async Task<string?> GenerateSasUrlAsync(string blobName, TimeSpan? expiry = null)
+    {
+        try
+        {
+            var containerClient = _blobServiceClient.GetBlobContainerClient(_settings.ProfilePhotosContainer);
+            var blobClient = containerClient.GetBlobClient(blobName);
+
+            // Check if blob exists
+            var exists = await blobClient.ExistsAsync();
+            if (!exists.Value)
+            {
+                _logger.LogWarning("Blob not found for SAS URL generation: {BlobName}", blobName);
+                return null;
+            }
+
+            // Generate SAS token
+            var sasExpiry = expiry ?? TimeSpan.FromHours(_settings.SasTokenExpiryHours);
+            var sasBuilder = new BlobSasBuilder
+            {
+                BlobContainerName = _settings.ProfilePhotosContainer,
+                BlobName = blobName,
+                Resource = "b", // Blob
+                ExpiresOn = DateTimeOffset.UtcNow.Add(sasExpiry)
+            };
+
+            sasBuilder.SetPermissions(BlobSasPermissions.Read);
+
+            var sasToken = blobClient.GenerateSasUri(sasBuilder);
+            return sasToken.ToString();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error generating SAS URL for blob: {BlobName}", blobName);
+            return null;
+        }
+    }
+
+    public async Task<bool> DeleteProfilePhotoAsync(string blobUrl)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(blobUrl))
+                return true;
+
+            // Extract blob name from URL
+            var uri = new Uri(blobUrl);
+            var blobName = uri.Segments.Skip(2).Aggregate((a, b) => a + b).TrimEnd('/');
+
+            var containerClient = _blobServiceClient.GetBlobContainerClient(_settings.ProfilePhotosContainer);
+            var blobClient = containerClient.GetBlobClient(blobName);
+
+            var response = await blobClient.DeleteIfExistsAsync();
+            
+            if (response.Value)
+            {
+                _logger.LogInformation("Profile photo deleted: {BlobName}", blobName);
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting profile photo: {BlobUrl}", blobUrl);
+            return false;
+        }
+    }
+
+    public async Task<bool> DeleteProfilePhotoByUserIdAsync(Guid userId)
+    {
+        try
+        {
+            var containerClient = _blobServiceClient.GetBlobContainerClient(_containerName);
+            var prefix = $"{userId}/";
+
+            // List blobs with the user ID prefix
+            var blobs = containerClient.GetBlobsAsync(prefix: prefix);
+            var deleteTasks = new List<Task>();
+
+            await foreach (var blobItem in blobs)
+            {
+                var blobClient = containerClient.GetBlobClient(blobItem.Name);
+                deleteTasks.Add(blobClient.DeleteIfExistsAsync().AsTask());
+            }
+
+            await Task.WhenAll(deleteTasks);
+            _logger.LogInformation("Deleted existing profile photos for user: {UserId}", userId);
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error deleting existing profile photos for user: {UserId}", userId);
+            return false;
+        }
+    }
+
+    public bool ValidateImageFile(IFormFile file, out List<string> errors)
+    {
+        errors = new List<string>();
+
+        if (file == null || file.Length == 0)
+        {
+            errors.Add("File is required");
+            return false;
+        }
+
+        // Check file size
+        if (file.Length > _maxFileSizeBytes)
+        {
+            errors.Add($"File size must not exceed {_maxFileSizeBytes / (1024 * 1024)} MB");
+        }
+
+        // Check MIME type
+        if (!_allowedMimeTypes.Contains(file.ContentType.ToLowerInvariant()))
+        {
+            errors.Add($"Invalid file type. Allowed types: {string.Join(", ", _allowedMimeTypes)}");
+        }
+
+        // Check file extension
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!_allowedExtensions.Contains(extension))
+        {
+            errors.Add($"Invalid file extension. Allowed extensions: {string.Join(", ", _allowedExtensions)}");
+        }
+
+        // Validate image dimensions and format
+        try
+        {
+            using var stream = file.OpenReadStream();
+            using var image = Image.Load(stream);
+
+            if (image.Width < _minImageWidth || image.Height < _minImageHeight)
+            {
+                errors.Add($"Image dimensions must be at least {_minImageWidth}x{_minImageHeight} pixels");
+            }
+
+            if (image.Width > _maxImageWidth || image.Height > _maxImageHeight)
+            {
+                errors.Add($"Image dimensions must not exceed {_maxImageWidth}x{_maxImageHeight} pixels");
+            }
+        }
+        catch (Exception ex)
+        {
+            errors.Add($"Invalid image file: {ex.Message}");
+        }
+
+        return !errors.Any();
+    }
+
+    public async Task<Stream?> ProcessImageAsync(Stream imageStream, int maxWidth = 800, int maxHeight = 800, int quality = 85)
+    {
+        try
+        {
+            using var image = await Image.LoadAsync(imageStream);
+            
+            // Calculate new dimensions while maintaining aspect ratio
+            var (newWidth, newHeight) = CalculateNewDimensions(image.Width, image.Height, maxWidth, maxHeight);
+
+            // Only resize if necessary
+            if (newWidth != image.Width || newHeight != image.Height)
+            {
+                image.Mutate(x => x.Resize(newWidth, newHeight));
+            }
+
+            // Convert to JPEG and compress
+            var outputStream = new MemoryStream();
+            var encoder = new JpegEncoder { Quality = quality };
+            await image.SaveAsync(outputStream, encoder);
+
+            return outputStream;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error processing image");
+            return null;
+        }
+    }
+
+    private static (int width, int height) CalculateNewDimensions(int originalWidth, int originalHeight, int maxWidth, int maxHeight)
+    {
+        var ratioX = (double)maxWidth / originalWidth;
+        var ratioY = (double)maxHeight / originalHeight;
+        var ratio = Math.Min(ratioX, ratioY);
+
+        return ((int)(originalWidth * ratio), (int)(originalHeight * ratio));
+    }
+}

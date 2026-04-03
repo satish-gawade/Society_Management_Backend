@@ -1,0 +1,61 @@
+﻿using Society_Management.Services;
+
+namespace Society_Management.Services;
+
+public class EmailService : IEmailService
+{
+    private readonly ILogger<EmailService> _logger;
+    private readonly IConfiguration _configuration;
+
+    public EmailService(ILogger<EmailService> logger, IConfiguration configuration)
+    {
+        _logger = logger;
+        _configuration = configuration;
+    }
+
+    public async Task SendEmailAsync(string to, string subject, string body)
+    {
+        try
+        {
+            // TODO: Implement actual email sending logic using SMTP, SendGrid, or similar service
+            _logger.LogInformation("Email sent to: {To}, Subject: {Subject}", to, subject);
+            
+            // Simulate async operation
+            await Task.Delay(100);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send email to: {To}", to);
+            throw;
+        }
+    }
+}
+
+public class SmsService : ISmsService
+{
+    private readonly ILogger<SmsService> _logger;
+    private readonly IConfiguration _configuration;
+
+    public SmsService(ILogger<SmsService> logger, IConfiguration configuration)
+    {
+        _logger = logger;
+        _configuration = configuration;
+    }
+
+    public async Task SendSmsAsync(string phoneNumber, string message)
+    {
+        try
+        {
+            // TODO: Implement actual SMS sending logic using Twilio, AWS SNS, or similar service
+            _logger.LogInformation("SMS sent to: {PhoneNumber}, Message: {Message}", phoneNumber, message);
+            
+            // Simulate async operation
+            await Task.Delay(100);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send SMS to: {PhoneNumber}", phoneNumber);
+            throw;
+        }
+    }
+}

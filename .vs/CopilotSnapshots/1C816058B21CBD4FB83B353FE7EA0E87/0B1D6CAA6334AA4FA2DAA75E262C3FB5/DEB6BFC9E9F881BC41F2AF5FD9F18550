@@ -1,0 +1,1132 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Society_Management.Models.DTOs.Vendor;
+
+#region Create/Update DTOs
+
+/// <summary>
+/// DTO for registering a new vendor
+/// </summary>
+public class RegisterVendorDto
+{
+    [Required]
+    [MaxLength(200)]
+    public string Name { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(100)]
+    public string Category { get; set; } = string.Empty;
+
+    [MaxLength(100)]
+    public string? SubCategory { get; set; }
+
+    public List<string> ServicesOffered { get; set; } = [];
+
+    [MaxLength(50)]
+    public string VendorType { get; set; } = "Individual";
+
+    // Contact
+    [MaxLength(200)]
+    public string? ContactPerson { get; set; }
+
+    [MaxLength(100)]
+    public string? Designation { get; set; }
+
+    [MaxLength(20)]
+    public string? PrimaryPhone { get; set; }
+
+    [MaxLength(20)]
+    public string? SecondaryPhone { get; set; }
+
+    [EmailAddress]
+    [MaxLength(150)]
+    public string? Email { get; set; }
+
+    [MaxLength(150)]
+    public string? Website { get; set; }
+
+    // Address
+    [MaxLength(500)]
+    public string? Address { get; set; }
+
+    [MaxLength(100)]
+    public string? City { get; set; }
+
+    [MaxLength(100)]
+    public string? State { get; set; }
+
+    [MaxLength(20)]
+    public string? PinCode { get; set; }
+
+    // Business Details
+    [MaxLength(50)]
+    public string? GstNumber { get; set; }
+
+    [MaxLength(20)]
+    public string? PanNumber { get; set; }
+
+    [MaxLength(100)]
+    public string? RegistrationNumber { get; set; }
+
+    public DateTime? BusinessStartDate { get; set; }
+
+    // Bank Details
+    [MaxLength(100)]
+    public string? BankName { get; set; }
+
+    [MaxLength(100)]
+    public string? BankBranch { get; set; }
+
+    [MaxLength(50)]
+    public string? AccountNumber { get; set; }
+
+    [MaxLength(20)]
+    public string? IfscCode { get; set; }
+
+    [MaxLength(100)]
+    public string? AccountHolderName { get; set; }
+
+    // Emergency Contact
+    [MaxLength(100)]
+    public string? EmergencyContactName { get; set; }
+
+    [MaxLength(20)]
+    public string? EmergencyContactPhone { get; set; }
+
+    // Availability
+    public bool IsAvailable24x7 { get; set; }
+
+    public Dictionary<string, string>? WorkingHours { get; set; }
+
+    public List<Guid>? ServiceAreaBuildingIds { get; set; }
+
+    public bool ServiceAllBuildings { get; set; } = true;
+
+    // Preferences
+    public bool EnableSmsNotifications { get; set; } = true;
+
+    public bool EnableEmailNotifications { get; set; } = true;
+
+    public int RenewalReminderDays { get; set; } = 30;
+
+    // Notes
+    [MaxLength(2000)]
+    public string? Notes { get; set; }
+
+    [MaxLength(500)]
+    public string? SpecialInstructions { get; set; }
+
+    // Photo (base64)
+    public string? ProfilePhotoBase64 { get; set; }
+
+    public string? LogoBase64 { get; set; }
+}
+
+/// <summary>
+/// DTO for updating vendor details
+/// </summary>
+public class UpdateVendorDto
+{
+    [MaxLength(200)]
+    public string? Name { get; set; }
+
+    [MaxLength(100)]
+    public string? Category { get; set; }
+
+    [MaxLength(100)]
+    public string? SubCategory { get; set; }
+
+    public List<string>? ServicesOffered { get; set; }
+
+    [MaxLength(50)]
+    public string? VendorType { get; set; }
+
+    // Contact
+    [MaxLength(200)]
+    public string? ContactPerson { get; set; }
+
+    [MaxLength(100)]
+    public string? Designation { get; set; }
+
+    [MaxLength(20)]
+    public string? PrimaryPhone { get; set; }
+
+    [MaxLength(20)]
+    public string? SecondaryPhone { get; set; }
+
+    [EmailAddress]
+    [MaxLength(150)]
+    public string? Email { get; set; }
+
+    [MaxLength(150)]
+    public string? Website { get; set; }
+
+    // Address
+    [MaxLength(500)]
+    public string? Address { get; set; }
+
+    [MaxLength(100)]
+    public string? City { get; set; }
+
+    [MaxLength(100)]
+    public string? State { get; set; }
+
+    [MaxLength(20)]
+    public string? PinCode { get; set; }
+
+    // Business Details
+    [MaxLength(50)]
+    public string? GstNumber { get; set; }
+
+    [MaxLength(20)]
+    public string? PanNumber { get; set; }
+
+    [MaxLength(100)]
+    public string? RegistrationNumber { get; set; }
+
+    public DateTime? BusinessStartDate { get; set; }
+
+    // Bank Details
+    [MaxLength(100)]
+    public string? BankName { get; set; }
+
+    [MaxLength(100)]
+    public string? BankBranch { get; set; }
+
+    [MaxLength(50)]
+    public string? AccountNumber { get; set; }
+
+    [MaxLength(20)]
+    public string? IfscCode { get; set; }
+
+    [MaxLength(100)]
+    public string? AccountHolderName { get; set; }
+
+    // Emergency Contact
+    [MaxLength(100)]
+    public string? EmergencyContactName { get; set; }
+
+    [MaxLength(20)]
+    public string? EmergencyContactPhone { get; set; }
+
+    // Availability
+    public bool? IsAvailable24x7 { get; set; }
+
+    public Dictionary<string, string>? WorkingHours { get; set; }
+
+    public List<Guid>? ServiceAreaBuildingIds { get; set; }
+
+    public bool? ServiceAllBuildings { get; set; }
+
+    // Preferences
+    public bool? EnableSmsNotifications { get; set; }
+
+    public bool? EnableEmailNotifications { get; set; }
+
+    public int? RenewalReminderDays { get; set; }
+
+    // Notes
+    [MaxLength(2000)]
+    public string? Notes { get; set; }
+
+    [MaxLength(500)]
+    public string? SpecialInstructions { get; set; }
+
+    // Photo (base64)
+    public string? ProfilePhotoBase64 { get; set; }
+
+    public string? LogoBase64 { get; set; }
+}
+
+/// <summary>
+/// DTO for updating vendor status
+/// </summary>
+public class UpdateVendorStatusDto
+{
+    [Required]
+    public string Status { get; set; } = string.Empty; // Active, Inactive, Blacklisted, Suspended
+
+    [MaxLength(500)]
+    public string? Reason { get; set; }
+}
+
+#endregion
+
+#region Contract DTOs
+
+/// <summary>
+/// DTO for creating a vendor contract
+/// </summary>
+public class CreateVendorContractDto
+{
+    [Required]
+    [MaxLength(200)]
+    public string ContractTitle { get; set; } = string.Empty;
+
+    [MaxLength(50)]
+    public string? ContractNumber { get; set; }
+
+    [MaxLength(50)]
+    public string ContractType { get; set; } = "Service";
+
+    [MaxLength(2000)]
+    public string? Description { get; set; }
+
+    // Period
+    [Required]
+    public DateTime StartDate { get; set; }
+
+    [Required]
+    public DateTime EndDate { get; set; }
+
+    public bool AutoRenew { get; set; }
+
+    // Financial
+    [Required]
+    [Range(0, double.MaxValue)]
+    public decimal ContractValue { get; set; }
+
+    [MaxLength(30)]
+    public string PaymentFrequency { get; set; } = "Monthly";
+
+    public decimal? PaymentAmount { get; set; }
+
+    public int? PaymentDueDay { get; set; }
+
+    public decimal? SecurityDeposit { get; set; }
+
+    [MaxLength(50)]
+    public string? PaymentTerms { get; set; }
+
+    // Scope
+    [MaxLength(4000)]
+    public string? ScopeOfWork { get; set; }
+
+    [MaxLength(2000)]
+    public string? Deliverables { get; set; }
+
+    [MaxLength(2000)]
+    public string? TermsAndConditions { get; set; }
+
+    [MaxLength(2000)]
+    public string? PenaltyClause { get; set; }
+
+    // SLA
+    [MaxLength(1000)]
+    public string? SlaTerms { get; set; }
+
+    public int? ResponseTimeHours { get; set; }
+
+    public int? ResolutionTimeHours { get; set; }
+
+    // Notes
+    [MaxLength(2000)]
+    public string? Notes { get; set; }
+
+    // Document (base64)
+    public string? ContractDocumentBase64 { get; set; }
+
+    public string? ContractDocumentFileName { get; set; }
+
+    public bool ActivateImmediately { get; set; }
+}
+
+/// <summary>
+/// DTO for updating a vendor contract
+/// </summary>
+public class UpdateVendorContractDto
+{
+    [MaxLength(200)]
+    public string? ContractTitle { get; set; }
+
+    [MaxLength(2000)]
+    public string? Description { get; set; }
+
+    public DateTime? EndDate { get; set; }
+
+    public bool? AutoRenew { get; set; }
+
+    public decimal? ContractValue { get; set; }
+
+    public decimal? PaymentAmount { get; set; }
+
+    public int? PaymentDueDay { get; set; }
+
+    public decimal? SecurityDeposit { get; set; }
+
+    [MaxLength(50)]
+    public string? PaymentTerms { get; set; }
+
+    [MaxLength(4000)]
+    public string? ScopeOfWork { get; set; }
+
+    [MaxLength(2000)]
+    public string? Deliverables { get; set; }
+
+    [MaxLength(2000)]
+    public string? TermsAndConditions { get; set; }
+
+    [MaxLength(1000)]
+    public string? SlaTerms { get; set; }
+
+    public int? ResponseTimeHours { get; set; }
+
+    public int? ResolutionTimeHours { get; set; }
+
+    [MaxLength(2000)]
+    public string? Notes { get; set; }
+}
+
+/// <summary>
+/// DTO for terminating a contract
+/// </summary>
+public class TerminateContractDto
+{
+    [Required]
+    [MaxLength(500)]
+    public string Reason { get; set; } = string.Empty;
+
+    public DateTime? EffectiveDate { get; set; }
+
+    public bool RefundSecurityDeposit { get; set; }
+}
+
+/// <summary>
+/// DTO for renewing a contract
+/// </summary>
+public class RenewContractDto
+{
+    [Required]
+    public DateTime NewStartDate { get; set; }
+
+    [Required]
+    public DateTime NewEndDate { get; set; }
+
+    public decimal? NewContractValue { get; set; }
+
+    public decimal? NewPaymentAmount { get; set; }
+
+    public bool CopyTerms { get; set; } = true;
+
+    [MaxLength(2000)]
+    public string? UpdatedTerms { get; set; }
+
+    public string? NewContractDocumentBase64 { get; set; }
+}
+
+/// <summary>
+/// Contract response DTO
+/// </summary>
+public class VendorContractDto
+{
+    public Guid ContractId { get; set; }
+    public Guid VendorId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public string ContractTitle { get; set; } = string.Empty;
+    public string? ContractNumber { get; set; }
+    public string ContractType { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public DateTime StartDate { get; set; }
+    public DateTime EndDate { get; set; }
+    public int DurationMonths { get; set; }
+    public bool AutoRenew { get; set; }
+    public decimal ContractValue { get; set; }
+    public string PaymentFrequency { get; set; } = string.Empty;
+    public decimal? PaymentAmount { get; set; }
+    public int? PaymentDueDay { get; set; }
+    public decimal? SecurityDeposit { get; set; }
+    public bool SecurityDepositPaid { get; set; }
+    public string? PaymentTerms { get; set; }
+    public string? ScopeOfWork { get; set; }
+    public string? Deliverables { get; set; }
+    public string? SlaTerms { get; set; }
+    public int? ResponseTimeHours { get; set; }
+    public int? ResolutionTimeHours { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public DateTime? ActivatedAt { get; set; }
+    public DateTime? TerminatedAt { get; set; }
+    public string? TerminationReason { get; set; }
+    public string? ContractDocumentUrl { get; set; }
+    public string? SignedCopyUrl { get; set; }
+    public int DaysUntilExpiry { get; set; }
+    public bool IsExpiringSoon { get; set; }
+    public string? Notes { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedByName { get; set; }
+}
+
+#endregion
+
+#region Document DTOs
+
+/// <summary>
+/// DTO for uploading vendor document
+/// </summary>
+public class UploadVendorDocumentDto
+{
+    [Required]
+    [MaxLength(200)]
+    public string DocumentName { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(50)]
+    public string DocumentType { get; set; } = "Other";
+
+    [MaxLength(500)]
+    public string? Description { get; set; }
+
+    public Guid? ContractId { get; set; }
+
+    public DateTime? IssueDate { get; set; }
+
+    public DateTime? ExpiryDate { get; set; }
+
+    [Required]
+    public string FileBase64 { get; set; } = string.Empty;
+
+    [Required]
+    public string FileName { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Document response DTO
+/// </summary>
+public class VendorDocumentDto
+{
+    public Guid DocumentId { get; set; }
+    public Guid VendorId { get; set; }
+    public Guid? ContractId { get; set; }
+    public string DocumentName { get; set; } = string.Empty;
+    public string DocumentType { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string FileUrl { get; set; } = string.Empty;
+    public string? FileName { get; set; }
+    public string? FileType { get; set; }
+    public long? FileSizeBytes { get; set; }
+    public string? FileSizeFormatted { get; set; }
+    public DateTime? IssueDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
+    public bool HasExpiry { get; set; }
+    public bool IsExpired { get; set; }
+    public bool IsExpiringSoon { get; set; }
+    public int? DaysUntilExpiry { get; set; }
+    public bool IsVerified { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public string? VerifiedByName { get; set; }
+    public DateTime UploadedAt { get; set; }
+    public string? UploadedByName { get; set; }
+}
+
+/// <summary>
+/// DTO for verifying a document
+/// </summary>
+public class VerifyDocumentDto
+{
+    public bool IsVerified { get; set; }
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+}
+
+#endregion
+
+#region Rating DTOs
+
+/// <summary>
+/// DTO for rating a vendor
+/// </summary>
+public class RateVendorDto
+{
+    public Guid? WorkOrderId { get; set; }
+
+    [Required]
+    [Range(1, 5)]
+    public int OverallRating { get; set; }
+
+    [Range(1, 5)]
+    public int? QualityRating { get; set; }
+
+    [Range(1, 5)]
+    public int? TimelinessRating { get; set; }
+
+    [Range(1, 5)]
+    public int? CommunicationRating { get; set; }
+
+    [Range(1, 5)]
+    public int? ValueForMoneyRating { get; set; }
+
+    [MaxLength(2000)]
+    public string? Review { get; set; }
+
+    [MaxLength(500)]
+    public string? Pros { get; set; }
+
+    [MaxLength(500)]
+    public string? Cons { get; set; }
+
+    public bool WouldRecommend { get; set; }
+}
+
+/// <summary>
+/// Vendor rating response DTO
+/// </summary>
+public class VendorRatingDto
+{
+    public Guid RatingId { get; set; }
+    public Guid VendorId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public Guid? WorkOrderId { get; set; }
+    public string? WorkOrderNumber { get; set; }
+    public int OverallRating { get; set; }
+    public int? QualityRating { get; set; }
+    public int? TimelinessRating { get; set; }
+    public int? CommunicationRating { get; set; }
+    public int? ValueForMoneyRating { get; set; }
+    public string? Review { get; set; }
+    public string? Pros { get; set; }
+    public string? Cons { get; set; }
+    public bool WouldRecommend { get; set; }
+    public string? VendorResponse { get; set; }
+    public DateTime? RespondedAt { get; set; }
+    public string RatedByName { get; set; } = string.Empty;
+    public string? UnitNumber { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
+/// DTO for vendor to respond to rating
+/// </summary>
+public class RespondToRatingDto
+{
+    [Required]
+    [MaxLength(1000)]
+    public string Response { get; set; } = string.Empty;
+}
+
+#endregion
+
+#region Work Order DTOs
+
+/// <summary>
+/// DTO for creating a work order
+/// </summary>
+public class CreateWorkOrderDto
+{
+    [Required]
+    public Guid VendorId { get; set; }
+
+    public Guid? ContractId { get; set; }
+
+    public Guid? ComplaintId { get; set; }
+
+    [Required]
+    [MaxLength(200)]
+    public string Title { get; set; } = string.Empty;
+
+    [MaxLength(2000)]
+    public string? Description { get; set; }
+
+    [MaxLength(50)]
+    public string WorkType { get; set; } = "Maintenance";
+
+    [MaxLength(30)]
+    public string Priority { get; set; } = "Normal";
+
+    public Guid? BuildingId { get; set; }
+
+    public Guid? UnitId { get; set; }
+
+    [MaxLength(200)]
+    public string? Location { get; set; }
+
+    public DateTime? ScheduledDate { get; set; }
+
+    public string? ScheduledTime { get; set; }
+
+    public int? EstimatedHours { get; set; }
+
+    public decimal? EstimatedCost { get; set; }
+
+    public string? BeforePhotoBase64 { get; set; }
+}
+
+/// <summary>
+/// DTO for updating work order status
+/// </summary>
+public class UpdateWorkOrderStatusDto
+{
+    [Required]
+    public string Status { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? Notes { get; set; }
+
+    public int? ActualHours { get; set; }
+
+    public decimal? ActualCost { get; set; }
+
+    public decimal? MaterialCost { get; set; }
+
+    public decimal? LaborCost { get; set; }
+
+    [MaxLength(2000)]
+    public string? WorkDoneDescription { get; set; }
+
+    public string? AfterPhotoBase64 { get; set; }
+}
+
+/// <summary>
+/// Work order response DTO
+/// </summary>
+public class WorkOrderDto
+{
+    public Guid WorkOrderId { get; set; }
+    public Guid VendorId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public Guid? ContractId { get; set; }
+    public Guid? ComplaintId { get; set; }
+    public string WorkOrderNumber { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string WorkType { get; set; } = string.Empty;
+    public string Priority { get; set; } = string.Empty;
+    public Guid? BuildingId { get; set; }
+    public string? BuildingName { get; set; }
+    public Guid? UnitId { get; set; }
+    public string? UnitNumber { get; set; }
+    public string? Location { get; set; }
+    public DateTime? ScheduledDate { get; set; }
+    public TimeSpan? ScheduledTime { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+    public int? EstimatedHours { get; set; }
+    public int? ActualHours { get; set; }
+    public decimal? EstimatedCost { get; set; }
+    public decimal? ActualCost { get; set; }
+    public decimal? MaterialCost { get; set; }
+    public decimal? LaborCost { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? StatusNotes { get; set; }
+    public string? WorkDoneDescription { get; set; }
+    public string? BeforePhotoUrl { get; set; }
+    public string? AfterPhotoUrl { get; set; }
+    public bool IsVerified { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public string? VerifiedByName { get; set; }
+    public bool HasRating { get; set; }
+    public int? Rating { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedByName { get; set; }
+}
+
+#endregion
+
+#region Response DTOs
+
+/// <summary>
+/// Vendor summary response DTO
+/// </summary>
+public class VendorDto
+{
+    public Guid VendorId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? VendorCode { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public string? SubCategory { get; set; }
+    public List<string> ServicesOffered { get; set; } = [];
+    public string VendorType { get; set; } = string.Empty;
+    public string? ContactPerson { get; set; }
+    public string? Designation { get; set; }
+    public string? PrimaryPhone { get; set; }
+    public string? SecondaryPhone { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+    public string? Address { get; set; }
+    public string? City { get; set; }
+    public string? State { get; set; }
+    public string? PinCode { get; set; }
+    public string? GstNumber { get; set; }
+    public string? PanNumber { get; set; }
+    public string? RegistrationNumber { get; set; }
+    public DateTime? BusinessStartDate { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public decimal? Rating { get; set; }
+    public int TotalRatings { get; set; }
+    public int CompletedJobs { get; set; }
+    public bool IsVerified { get; set; }
+    public DateTime? VerifiedAt { get; set; }
+    public string? ProfilePhotoUrl { get; set; }
+    public string? LogoUrl { get; set; }
+    public bool IsAvailable24x7 { get; set; }
+    public Dictionary<string, string>? WorkingHours { get; set; }
+    public string? Notes { get; set; }
+    public string? SpecialInstructions { get; set; }
+    public bool HasActiveContract { get; set; }
+    public DateTime? ContractEndDate { get; set; }
+    public int? DaysUntilContractExpiry { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedByName { get; set; }
+}
+
+/// <summary>
+/// Detailed vendor response with contracts and documents
+/// </summary>
+public class VendorDetailDto : VendorDto
+{
+    // Bank Details
+    public string? BankName { get; set; }
+    public string? BankBranch { get; set; }
+    public string? AccountNumber { get; set; }
+    public string? IfscCode { get; set; }
+    public string? AccountHolderName { get; set; }
+
+    // Emergency Contact
+    public string? EmergencyContactName { get; set; }
+    public string? EmergencyContactPhone { get; set; }
+
+    // Service Areas
+    public List<Guid>? ServiceAreaBuildingIds { get; set; }
+    public List<string>? ServiceAreaBuildingNames { get; set; }
+    public bool ServiceAllBuildings { get; set; }
+
+    // Preferences
+    public bool EnableSmsNotifications { get; set; }
+    public bool EnableEmailNotifications { get; set; }
+    public int RenewalReminderDays { get; set; }
+
+    // Related data
+    public VendorContractDto? ActiveContract { get; set; }
+    public List<VendorContractDto> Contracts { get; set; } = [];
+    public List<VendorDocumentDto> Documents { get; set; } = [];
+    public List<VendorRatingDto> RecentRatings { get; set; } = [];
+    public List<WorkOrderDto> RecentWorkOrders { get; set; } = [];
+
+    // Statistics
+    public VendorStatsDto? Statistics { get; set; }
+}
+
+/// <summary>
+/// Vendor list item DTO
+/// </summary>
+public class VendorSummaryDto
+{
+    public Guid VendorId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? VendorCode { get; set; }
+    public string Category { get; set; } = string.Empty;
+    public string? SubCategory { get; set; }
+    public string VendorType { get; set; } = string.Empty;
+    public string? ContactPerson { get; set; }
+    public string? PrimaryPhone { get; set; }
+    public string? Email { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public decimal? Rating { get; set; }
+    public int TotalRatings { get; set; }
+    public int CompletedJobs { get; set; }
+    public bool IsVerified { get; set; }
+    public string? ProfilePhotoUrl { get; set; }
+    public bool HasActiveContract { get; set; }
+    public DateTime? ContractEndDate { get; set; }
+    public bool IsContractExpiringSoon { get; set; }
+}
+
+/// <summary>
+/// Vendor statistics DTO
+/// </summary>
+public class VendorStatsDto
+{
+    public int TotalWorkOrders { get; set; }
+    public int CompletedWorkOrders { get; set; }
+    public int PendingWorkOrders { get; set; }
+    public int CancelledWorkOrders { get; set; }
+    public decimal CompletionRate { get; set; }
+    public decimal TotalEarnings { get; set; }
+    public decimal AverageRating { get; set; }
+    public int TotalRatings { get; set; }
+    public int FiveStarRatings { get; set; }
+    public int OneStarRatings { get; set; }
+    public int RecommendationCount { get; set; }
+    public decimal RecommendationRate { get; set; }
+    public double AverageResponseTimeHours { get; set; }
+    public double AverageCompletionTimeHours { get; set; }
+    public int TotalContracts { get; set; }
+    public int ActiveContracts { get; set; }
+}
+
+#endregion
+
+#region Search & Filter DTOs
+
+/// <summary>
+/// DTO for searching vendors
+/// </summary>
+public class VendorSearchDto
+{
+    public string? SearchText { get; set; }
+    public string? Category { get; set; }
+    public string? SubCategory { get; set; }
+    public string? VendorType { get; set; }
+    public string? Status { get; set; }
+    public bool? IsVerified { get; set; }
+    public bool? HasActiveContract { get; set; }
+    public decimal? MinRating { get; set; }
+    public string? City { get; set; }
+    public Guid? BuildingId { get; set; }
+    public string? SortBy { get; set; } = "Name";
+    public bool SortDescending { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+/// <summary>
+/// Vendor search result DTO
+/// </summary>
+public class VendorSearchResultDto
+{
+    public List<VendorSummaryDto> Vendors { get; set; } = [];
+    public int TotalCount { get; set; }
+    public int Page { get; set; }
+    public int PageSize { get; set; }
+    public int TotalPages { get; set; }
+    public Dictionary<string, int>? CategoryCounts { get; set; }
+    public Dictionary<string, int>? StatusCounts { get; set; }
+}
+
+/// <summary>
+/// DTO for contract search
+/// </summary>
+public class ContractSearchDto
+{
+    public Guid? VendorId { get; set; }
+    public string? Status { get; set; }
+    public string? ContractType { get; set; }
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
+    public bool? ExpiringWithinDays { get; set; }
+    public int? DaysThreshold { get; set; } = 30;
+    public string? SortBy { get; set; } = "EndDate";
+    public bool SortDescending { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+/// <summary>
+/// DTO for work order search
+/// </summary>
+public class WorkOrderSearchDto
+{
+    public Guid? VendorId { get; set; }
+    public string? Status { get; set; }
+    public string? WorkType { get; set; }
+    public string? Priority { get; set; }
+    public Guid? BuildingId { get; set; }
+    public Guid? UnitId { get; set; }
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
+    public string? SearchText { get; set; }
+    public string? SortBy { get; set; } = "CreatedAt";
+    public bool SortDescending { get; set; } = true;
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+}
+
+#endregion
+
+#region Renewal Reminder DTOs
+
+/// <summary>
+/// Renewal reminder DTO
+/// </summary>
+public class VendorRenewalReminderDto
+{
+    public Guid ReminderId { get; set; }
+    public Guid VendorId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public Guid? ContractId { get; set; }
+    public string? ContractTitle { get; set; }
+    public Guid? DocumentId { get; set; }
+    public string? DocumentName { get; set; }
+    public string ReminderType { get; set; } = string.Empty;
+    public string? ItemName { get; set; }
+    public DateTime ExpiryDate { get; set; }
+    public DateTime ReminderDate { get; set; }
+    public int DaysBefore { get; set; }
+    public int DaysUntilExpiry { get; set; }
+    public bool IsSent { get; set; }
+    public DateTime? SentAt { get; set; }
+    public bool IsAcknowledged { get; set; }
+    public DateTime? AcknowledgedAt { get; set; }
+    public string? ActionTaken { get; set; }
+    public string Status { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// DTO for acknowledging a reminder
+/// </summary>
+public class AcknowledgeReminderDto
+{
+    [MaxLength(500)]
+    public string? ActionTaken { get; set; }
+}
+
+/// <summary>
+/// Expiring items dashboard DTO
+/// </summary>
+public class ExpiringItemsDashboardDto
+{
+    public List<ExpiringContractDto> ExpiringContracts { get; set; } = [];
+    public List<ExpiringDocumentDto> ExpiringDocuments { get; set; } = [];
+    public int TotalExpiringContracts { get; set; }
+    public int TotalExpiringDocuments { get; set; }
+    public int ContractsExpiringThisWeek { get; set; }
+    public int ContractsExpiringThisMonth { get; set; }
+    public int DocumentsExpiringThisWeek { get; set; }
+    public int DocumentsExpiringThisMonth { get; set; }
+}
+
+/// <summary>
+/// Expiring contract summary
+/// </summary>
+public class ExpiringContractDto
+{
+    public Guid ContractId { get; set; }
+    public Guid VendorId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public string ContractTitle { get; set; } = string.Empty;
+    public DateTime EndDate { get; set; }
+    public int DaysUntilExpiry { get; set; }
+    public decimal ContractValue { get; set; }
+    public bool AutoRenew { get; set; }
+    public bool ReminderSent { get; set; }
+}
+
+/// <summary>
+/// Expiring document summary
+/// </summary>
+public class ExpiringDocumentDto
+{
+    public Guid DocumentId { get; set; }
+    public Guid VendorId { get; set; }
+    public string VendorName { get; set; } = string.Empty;
+    public string DocumentName { get; set; } = string.Empty;
+    public string DocumentType { get; set; } = string.Empty;
+    public DateTime ExpiryDate { get; set; }
+    public int DaysUntilExpiry { get; set; }
+    public bool ReminderSent { get; set; }
+}
+
+#endregion
+
+#region Dashboard DTOs
+
+/// <summary>
+/// Vendor management dashboard DTO
+/// </summary>
+public class VendorDashboardDto
+{
+    public Guid SocietyId { get; set; }
+
+    // Vendor counts
+    public int TotalVendors { get; set; }
+    public int ActiveVendors { get; set; }
+    public int InactiveVendors { get; set; }
+    public int BlacklistedVendors { get; set; }
+    public int PendingApprovalVendors { get; set; }
+    public int VerifiedVendors { get; set; }
+
+    // Contract counts
+    public int TotalContracts { get; set; }
+    public int ActiveContracts { get; set; }
+    public int ExpiringContracts { get; set; }
+    public int ExpiredContracts { get; set; }
+    public decimal TotalContractValue { get; set; }
+
+    // Work order counts
+    public int TotalWorkOrders { get; set; }
+    public int PendingWorkOrders { get; set; }
+    public int InProgressWorkOrders { get; set; }
+    public int CompletedWorkOrders { get; set; }
+    public int OverdueWorkOrders { get; set; }
+
+    // Breakdowns
+    public Dictionary<string, int> VendorsByCategory { get; set; } = [];
+    public Dictionary<string, int> VendorsByStatus { get; set; } = [];
+    public Dictionary<string, int> WorkOrdersByStatus { get; set; } = [];
+
+    // Top performers
+    public List<VendorSummaryDto> TopRatedVendors { get; set; } = [];
+    public List<VendorSummaryDto> MostActiveVendors { get; set; } = [];
+
+    // Alerts
+    public List<ExpiringContractDto> UpcomingExpirations { get; set; } = [];
+    public List<VendorRenewalReminderDto> PendingReminders { get; set; } = [];
+
+    public DateTime GeneratedAt { get; set; }
+}
+
+/// <summary>
+/// Vendor categories list DTO
+/// </summary>
+public class VendorCategoryDto
+{
+    public string Category { get; set; } = string.Empty;
+    public List<string> SubCategories { get; set; } = [];
+    public int VendorCount { get; set; }
+}
+
+#endregion
+
+#region Registration Response DTOs
+
+/// <summary>
+/// Registration response DTO
+/// </summary>
+public class RegisterVendorResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public Guid? VendorId { get; set; }
+    public string? VendorCode { get; set; }
+    public string? Status { get; set; }
+    public List<string> Warnings { get; set; } = [];
+}
+
+/// <summary>
+/// Contract creation response DTO
+/// </summary>
+public class CreateContractResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public Guid? ContractId { get; set; }
+    public string? ContractNumber { get; set; }
+    public string? Status { get; set; }
+    public DateTime? StartDate { get; set; }
+    public DateTime? EndDate { get; set; }
+}
+
+/// <summary>
+/// Document upload response DTO
+/// </summary>
+public class UploadDocumentResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public Guid? DocumentId { get; set; }
+    public string? FileUrl { get; set; }
+    public bool? ExpiryReminderScheduled { get; set; }
+}
+
+/// <summary>
+/// Work order creation response DTO
+/// </summary>
+public class CreateWorkOrderResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public Guid? WorkOrderId { get; set; }
+    public string? WorkOrderNumber { get; set; }
+    public string? Status { get; set; }
+}
+
+#endregion

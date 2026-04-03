@@ -1,0 +1,273 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Data;
+using Society_Management.Models.DTOs.Auth;
+using Society_Management.Models.Entities;
+using Society_Management.Models.Enums;
+
+namespace Society_Management.Services;
+
+public interface IAuthService
+{
+    Task<OtpResponseDto> RequestOtpAsync(RequestOtpDto request);
+    Task<OtpResponseDto> SendOtpAsync(SendOtpRequestDto request);
+    Task<AuthResponseDto> VerifyOtpAndLoginAsync(VerifyOtpRequestDto request);
+    Task<UserInfoDto?> GetUserInfoAsync(Guid userId);
+    Task<AuthResponseDto> RefreshTokenAsync(string refreshToken);
+    Task<List<LoginHistory>> GetUserLoginHistoryAsync(Guid userId, int take = 10);
+}
+
+public class AuthService : IAuthService
+{
+    private readonly SocietyManagementDbContext _context;
+    private readonly IOtpService _otpService;
+    private readonly IJwtService _jwtService;
+    private readonly ILoginHistoryService _loginHistoryService;
+    private readonly ILogger<AuthService> _logger;
+
+    public AuthService(
+        SocietyManagementDbContext context,
+        IOtpService otpService,
+        IJwtService jwtService,
+        ILoginHistoryService loginHistoryService,
+        ILogger<AuthService> logger)
+    {
+        _context = context;
+        _otpService = otpService;
+        _jwtService = jwtService;
+        _loginHistoryService = loginHistoryService;
+        _logger = logger;
+    }
+
+    public async Task<OtpResponseDto> RequestOtpAsync(RequestOtpDto request)
+    {
+        try
+        {
+            // Validate request
+            if (string.IsNullOrEmpty(request.Mobile) && string.IsNullOrEmpty(request.Email))
+            {
+                return new OtpResponseDto
+                {
+                    Success = false,
+                    Message = "Either mobile number or email is required"
+                };
+            }
+
+            // For now, focus on mobile OTP
+            if (!string.IsNullOrEmpty(request.Mobile))
+            {
+                // Validate mobile number format (basic validation)
+                if (request.Mobile.Length < 10)
+                {
+                    return new OtpResponseDto
+                    {
+                        Success = false,
+                        Message = "Invalid mobile number format"
+                    };
+                }
+
+                // Check if user exists or needs to be created based on purpose
+                if (request.Purpose.ToUpper() == "REGISTRATION")
+                {
+                    var existingUser = await _context.Users
+                        .FirstOrDefaultAsync(u => u.Mobile == request.Mobile && u.SocietyId == request.SocietyId);
+
+                    if (existingUser != null)
+                    {
+                        return new OtpResponseDto
+                        {
+                            Success = false,
+                            Message = "User already exists with this mobile number"
+                        };
+                    }
+                }
+
+                return await _otpService.SendOtpAsync(request);
+            }
+
+            // Email OTP - TODO: Implement email OTP functionality
+            return new OtpResponseDto
+            {
+                Success = false,
+                Message = "Email OTP is not implemented yet"
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error in RequestOtpAsync");
+            return new OtpResponseDto
+            {
+                Success = false,
+                Message = "An error occurred while processing OTP request"
+            };
+        }
+    }
+
+    public async Task<OtpResponseDto> SendOtpAsync(SendOtpRequestDto request)
+    {
+        try
+        {
+            // Validate mobile number format (basic validation)
+            if (string.IsNullOrEmpty(request.Mobile) || request.Mobile.Length < 10)
+            {
+                return new OtpResponseDto
+                {
+                    Success = false,
+                    Message = "Invalid mobile number"
+                };
+            }
+
+            // Check if user exists or create new user
+            var user = await _context.Users
+                .FirstOrDefaultAsync(u => u.Mobile == request.Mobile && u.SocietyId == request.SocietyId);
+
+            if (user == null && request.SocietyId.HasValue)
+            {
+                // Create new user for existing society
+                user = new User
+                {
+                    UserId = Guid.NewGuid(),
+                    Mobile = request.Mobile,
+                    SocietyId = request.SocietyId,
+                    Status = (byte)UserStatus.Active,
+                    CreatedAt = DateTime.UtcNow
+                };
+                _context.Users.Add(user);
+                await _context.SaveChangesAsync();
+            }
+
+            var result = await _otpService.SendOtpAsync(request.Mobile, request.SocietyId);
+
+            return result;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error sending OTP for mobile: {Mobile}", request.Mobile);
+            return new OtpResponseDto
+            {
+                Success = false,
+                Message = "An error occurred while sending OTP"
+            };
+        }
+    }
+
+    public async Task<AuthResponseDto> VerifyOtpAndLoginAsync(VerifyOtpRequestDto request)
+    {
+        try
+        {
+            var (isValid, remainingAttempts) = await _otpService.VerifyOtpAsync(request.Mobile, request.SocietyId, request.Otp);
+
+            if (!isValid)
+            {
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = remainingAttempts > 0 ? "Invalid OTP" : "Invalid OTP. No attempts remaining.",
+                    RemainingAttempts = remainingAttempts
+                };
+            }
+
+            // Get user details
+            var user = await _context.Users
+                .Include(u => u.Society)
+                .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role)
+                .FirstOrDefaultAsync(u => u.Mobile == request.Mobile && u.SocietyId == request.SocietyId);
+
+            if (user == null)
+            {
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = "User not found"
+                };
+            }
+
+            // Check user status
+            if (user.Status != (byte)UserStatus.Active)
+            {
+                return new AuthResponseDto
+                {
+                    Success = false,
+                    Message = "User account is not active"
+                };
+            }
+
+            // Create user info DTO
+            var userInfo = new UserInfoDto
+            {
+                UserId = user.UserId,
+                FullName = user.FullName,
+                Mobile = user.Mobile,
+                Email = user.Email,
+                SocietyId = user.SocietyId,
+                SocietyName = user.Society?.Name,
+                Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
+            };
+
+            // Generate tokens
+            var token = _jwtService.GenerateToken(userInfo);
+            var refreshToken = _jwtService.GenerateRefreshToken();
+
+            // TODO: Store refresh token in database with expiry
+
+            return new AuthResponseDto
+            {
+                Success = true,
+                Token = token,
+                RefreshToken = refreshToken,
+                User = userInfo,
+                Message = "Login successful"
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error during OTP verification for mobile: {Mobile}", request.Mobile);
+            return new AuthResponseDto
+            {
+                Success = false,
+                Message = "An error occurred during login"
+            };
+        }
+    }
+
+    public async Task<UserInfoDto?> GetUserInfoAsync(Guid userId)
+    {
+        try
+        {
+            var user = await _context.Users
+                .Include(u => u.Society)
+                .Include(u => u.UserRoles)
+                .ThenInclude(ur => ur.Role)
+                .FirstOrDefaultAsync(u => u.UserId == userId);
+
+            if (user == null) return null;
+
+            return new UserInfoDto
+            {
+                UserId = user.UserId,
+                FullName = user.FullName,
+                Mobile = user.Mobile,
+                Email = user.Email,
+                SocietyId = user.SocietyId,
+                SocietyName = user.Society?.Name,
+                Roles = user.UserRoles.Select(ur => ur.Role.Name).ToList()
+            };
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting user info for userId: {UserId}", userId);
+            return null;
+        }
+    }
+
+    public async Task<AuthResponseDto> RefreshTokenAsync(string refreshToken)
+    {
+        // TODO: Implement refresh token logic with database storage
+        // For now, return not implemented
+        return new AuthResponseDto
+        {
+            Success = false,
+            Message = "Refresh token functionality not implemented yet"
+        };
+    }
+}

@@ -1,0 +1,1125 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Models.Entities;
+
+namespace Society_Management.Data;
+
+public class SocietyManagementDbContext : DbContext
+{
+    public SocietyManagementDbContext(DbContextOptions<SocietyManagementDbContext> options) : base(options)
+    {
+    }
+
+    // DbSets for all entities
+    public DbSet<Society> Societies { get; set; }
+    public DbSet<Building> Buildings { get; set; }
+    public DbSet<Wing> Wings { get; set; }
+    public DbSet<User> Users { get; set; }
+    public DbSet<Role> Roles { get; set; }
+    public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<Unit> Units { get; set; }
+    public DbSet<UnitMember> UnitMembers { get; set; }
+    public DbSet<UnitOccupancyHistory> UnitOccupancyHistories { get; set; }
+    public DbSet<OtpRequest> OtpRequests { get; set; }
+    public DbSet<MaintenanceSetting> MaintenanceSettings { get; set; }
+    public DbSet<Bill> Bills { get; set; }
+    public DbSet<Payment> Payments { get; set; }
+    public DbSet<Ledger> Ledgers { get; set; }
+    public DbSet<Complaint> Complaints { get; set; }
+    public DbSet<Visitor> Visitors { get; set; }
+    public DbSet<Amenity> Amenities { get; set; }
+    public DbSet<AmenityBooking> AmenityBookings { get; set; }
+    public DbSet<Vendor> Vendors { get; set; }
+    public DbSet<ParkingSlot> ParkingSlots { get; set; }
+    public DbSet<HouseHelp> HouseHelps { get; set; }
+    public DbSet<SosEvent> SosEvents { get; set; }
+    public DbSet<LoginHistory> LoginHistories { get; set; }
+    public DbSet<FailedLoginAttempt> FailedLoginAttempts { get; set; }
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
+    public DbSet<ImportHistory> ImportHistories { get; set; }
+    public DbSet<BillGenerationEvent> BillGenerationEvents { get; set; }
+    public DbSet<LateFeeHistory> LateFeeHistories { get; set; }
+    public DbSet<BillStatusHistory> BillStatusHistories { get; set; }
+    public DbSet<PaymentStatusHistory> PaymentStatusHistories { get; set; }
+    public DbSet<PaymentConfiguration> PaymentConfigurations { get; set; }
+
+    // Webhook entities
+    public DbSet<WebhookEventLog> WebhookEventLogs { get; set; }
+    public DbSet<WebhookProcessingLock> WebhookProcessingLocks { get; set; }
+    public DbSet<WebhookRetryQueue> WebhookRetryQueues { get; set; }
+    public DbSet<WebhookConfiguration> WebhookConfigurations { get; set; }
+    public DbSet<WebhookStatistics> WebhookStatistics { get; set; }
+
+    // Receipt entities
+    public DbSet<Receipt> Receipts { get; set; }
+    public DbSet<ReceiptDeliveryAttempt> ReceiptDeliveryAttempts { get; set; }
+    public DbSet<ReceiptTemplateConfiguration> ReceiptTemplateConfigurations { get; set; }
+
+    // Unit Ledger entities
+    public DbSet<UnitLedger> UnitLedgers { get; set; }
+    public DbSet<UnitLedgerAdjustment> UnitLedgerAdjustments { get; set; }
+    public DbSet<UnitLedgerBalance> UnitLedgerBalances { get; set; }
+    public DbSet<UnitLedgerRecalculation> UnitLedgerRecalculations { get; set; }
+
+    // Expense Category entities
+    public DbSet<ExpenseCategory> ExpenseCategories { get; set; }
+
+    // Expense Management entities  
+    public DbSet<Expense> Expenses { get; set; }
+    public DbSet<ExpenseApproval> ExpenseApprovals { get; set; }
+    public DbSet<ExpenseAttachment> ExpenseAttachments { get; set; }
+    public DbSet<ExpensePayment> ExpensePayments { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Configure unique constraint for User (SocietyId, Mobile)
+        modelBuilder.Entity<User>()
+            .HasIndex(u => new { u.SocietyId, u.Mobile })
+            .IsUnique()
+            .HasFilter("[SocietyId] IS NOT NULL AND [Mobile] IS NOT NULL");
+
+        // Configure unique constraint for Username
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Username)
+            .IsUnique()
+            .HasFilter("[Username] IS NOT NULL");
+
+        // Configure Role unique constraint per society scope
+        modelBuilder.Entity<Role>()
+            .HasIndex(r => new { r.Name, r.SocietyId })
+            .IsUnique();
+
+        // Configure decimal precision for monetary fields
+        modelBuilder.Entity<MaintenanceSetting>(entity =>
+        {
+            entity.Property(e => e.BaseAmount).HasPrecision(10, 2);
+            entity.Property(e => e.RatePerSqFt).HasPrecision(8, 2);
+            entity.Property(e => e.LateFeeAmount).HasPrecision(10, 2);
+            entity.Property(e => e.LateFeePercentage).HasPrecision(5, 2);
+            entity.Property(e => e.MaxLateFee).HasPrecision(10, 2);
+
+            // Configure string lengths
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.ChargeFrequency).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ChargeType).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.LateFeeType).HasMaxLength(20);
+            entity.Property(e => e.ApplicableToUnits).HasMaxLength(20);
+            entity.Property(e => e.CreatedBy).HasMaxLength(100);
+            entity.Property(e => e.UpdatedBy).HasMaxLength(100);
+
+            // Configure default values
+            entity.Property(e => e.ChargeFrequency).HasDefaultValue("Monthly");
+            entity.Property(e => e.ChargeType).HasDefaultValue("Fixed");
+            entity.Property(e => e.DueDay).HasDefaultValue(5);
+            entity.Property(e => e.GracePeriodDays).HasDefaultValue(7);
+            entity.Property(e => e.EnableLateFee).HasDefaultValue(true);
+            entity.Property(e => e.LateFeeType).HasDefaultValue("Fixed");
+            entity.Property(e => e.ApplicableToUnits).HasDefaultValue("All");
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.AutoGenerateBills).HasDefaultValue(true);
+            entity.Property(e => e.BillGenerationDay).HasDefaultValue(1);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Add unique constraint for society and name
+            entity.HasIndex(e => new { e.SocietyId, e.Name })
+                  .IsUnique()
+                  .HasDatabaseName("IX_MaintenanceSettings_SocietyId_Name");
+        });
+
+        modelBuilder.Entity<Bill>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+            entity.Property(e => e.LateFeeAmount).HasPrecision(10, 2);
+            entity.Property(e => e.TotalAmount).HasPrecision(10, 2);
+
+            // Configure string lengths
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.BillType).HasMaxLength(20);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.BillNumber).HasMaxLength(50);
+            entity.Property(e => e.PdfUrl).HasMaxLength(500);
+            entity.Property(e => e.PdfFileName).HasMaxLength(100);
+
+            // Configure default values
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.BillType).HasDefaultValue("Maintenance");
+            entity.Property(e => e.GeneratedAt).HasDefaultValueSql("GETUTCDATE()");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Add index for bill number uniqueness
+            entity.HasIndex(e => e.BillNumber)
+                  .IsUnique()
+                  .HasFilter("[BillNumber] IS NOT NULL")
+                  .HasDatabaseName("IX_Bills_BillNumber");
+
+            // Add index for society and status
+            entity.HasIndex(e => new { e.SocietyId, e.Status })
+                  .HasDatabaseName("IX_Bills_SocietyId_Status");
+
+            // Add index for PDF tracking
+            entity.HasIndex(e => e.PdfGeneratedAt)
+                  .HasFilter("[PdfGeneratedAt] IS NOT NULL")
+                  .HasDatabaseName("IX_Bills_PdfGeneratedAt");
+        });
+
+        modelBuilder.Entity<BillGenerationEvent>(entity =>
+        {
+            entity.Property(e => e.EventType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.ErrorMessage).HasMaxLength(1000);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Add index for processing
+            entity.HasIndex(e => new { e.IsProcessed, e.CreatedAt })
+                  .HasDatabaseName("IX_BillGenerationEvents_IsProcessed_CreatedAt");
+
+            // Add index for society
+            entity.HasIndex(e => e.SocietyId)
+                  .HasDatabaseName("IX_BillGenerationEvents_SocietyId");
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        // Configure Payment entity with enhanced properties
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.HasKey(e => e.PaymentId);
+
+            // Configure decimal precision
+            entity.Property(e => e.Amount).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.RefundedAmount).HasPrecision(18, 2);
+
+            // Configure string lengths
+            entity.Property(e => e.PaymentIntentId).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.GatewayTransactionId).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(10).IsRequired();
+            entity.Property(e => e.PaymentMethod).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.GatewayName).HasMaxLength(50);
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CustomerName).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.CustomerEmail).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.CustomerPhone).HasMaxLength(15).IsRequired();
+            entity.Property(e => e.UpiId).HasMaxLength(100);
+            entity.Property(e => e.BankCode).HasMaxLength(20);
+            entity.Property(e => e.CardLastFour).HasMaxLength(100);
+            entity.Property(e => e.CardType).HasMaxLength(50);
+            entity.Property(e => e.FailureReason).HasMaxLength(500);
+            entity.Property(e => e.RefundTransactionId).HasMaxLength(100);
+            entity.Property(e => e.RefundReason).HasMaxLength(500);
+
+            // Configure URLs with appropriate length
+            entity.Property(e => e.RedirectUrl).HasMaxLength(1000);
+            entity.Property(e => e.SuccessUrl).HasMaxLength(1000);
+            entity.Property(e => e.FailureUrl).HasMaxLength(1000);
+            entity.Property(e => e.CancelUrl).HasMaxLength(1000);
+            entity.Property(e => e.UpiDeepLink).HasMaxLength(1000);
+
+            // Configure JSON columns
+            entity.Property(e => e.GatewayResponse).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.GatewayMetadata).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.UpiQrCode).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.AdditionalData).HasColumnType("nvarchar(max)");
+
+            // Configure default values
+            entity.Property(e => e.Currency).HasDefaultValue("INR");
+            entity.Property(e => e.Status).HasDefaultValue("Created");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure indexes
+            entity.HasIndex(e => e.PaymentIntentId).IsUnique().HasDatabaseName("IX_Payment_PaymentIntentId");
+            entity.HasIndex(e => e.GatewayTransactionId).HasDatabaseName("IX_Payment_GatewayTransactionId");
+            entity.HasIndex(e => new { e.BillId, e.Status }).HasDatabaseName("IX_Payment_Bill_Status");
+            entity.HasIndex(e => new { e.UserId, e.CreatedAt }).HasDatabaseName("IX_Payment_User_CreatedAt");
+            entity.HasIndex(e => e.Status).HasDatabaseName("IX_Payment_Status");
+            entity.HasIndex(e => e.ExpiryTime).HasDatabaseName("IX_Payment_ExpiryTime");
+        });
+
+        // Configure PaymentStatusHistory entity
+        modelBuilder.Entity<PaymentStatusHistory>(entity =>
+        {
+            entity.HasKey(e => e.PaymentStatusHistoryId);
+
+            entity.Property(e => e.FromStatus).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ToStatus).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.StatusReason).HasMaxLength(500);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.GatewayResponse).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.ChangedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.PaymentId, e.ChangedAt }).HasDatabaseName("IX_PaymentStatusHistory_Payment_ChangedAt");
+
+            // Configure relationships
+            entity.HasOne(e => e.Payment)
+                  .WithMany(p => p.PaymentStatusHistories)
+                  .HasForeignKey(e => e.PaymentId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure PaymentConfiguration entity
+        modelBuilder.Entity<PaymentConfiguration>(entity =>
+        {
+            entity.HasKey(e => e.ConfigurationId);
+
+            // Configure decimal precision
+            entity.Property(e => e.MinAmount).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.MaxAmount).HasPrecision(18, 2).IsRequired();
+            entity.Property(e => e.DailyLimit).HasPrecision(18, 2).IsRequired();
+
+            // Configure string lengths
+            entity.Property(e => e.GatewayName).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.MerchantId).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.ApiKey).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.SecretKey).HasMaxLength(500);
+            entity.Property(e => e.WebhookSecret).HasMaxLength(500);
+            entity.Property(e => e.CallbackUrl).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.WebhookUrl).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.AdditionalSettings).HasColumnType("nvarchar(max)");
+
+            // Configure default values
+            entity.Property(e => e.IsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.IsTestMode).HasDefaultValue(false);
+            entity.Property(e => e.MinAmount).HasDefaultValue(1);
+            entity.Property(e => e.MaxAmount).HasDefaultValue(100000);
+            entity.Property(e => e.DailyLimit).HasDefaultValue(500000);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure unique constraint - one configuration per society per gateway
+            entity.HasIndex(e => new { e.SocietyId, e.GatewayName })
+                  .IsUnique()
+                  .HasDatabaseName("IX_PaymentConfiguration_Society_Gateway");
+        });
+
+        modelBuilder.Entity<Ledger>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Amenity>(entity =>
+        {
+            entity.Property(e => e.Fee).HasPrecision(10, 2);
+        });
+
+        // Configure default values
+        modelBuilder.Entity<Society>()
+            .Property(s => s.SocietyId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Building>()
+            .Property(b => b.BuildingId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Wing>()
+            .Property(w => w.WingId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.UserId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<UserRole>()
+            .Property(ur => ur.UserRoleId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Unit>()
+            .Property(u => u.UnitId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        // Configure DateTime default values
+        modelBuilder.Entity<Society>()
+            .Property(s => s.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<OtpRequest>()
+            .Property(o => o.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Payment>()
+            .Property(p => p.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Ledger>()
+            .Property(l => l.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Complaint>()
+            .Property(c => c.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<SosEvent>()
+            .Property(s => s.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<LoginHistory>()
+            .Property(l => l.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<FailedLoginAttempt>()
+            .Property(f => f.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Create index for efficient lookups on failed login attempts
+        modelBuilder.Entity<FailedLoginAttempt>()
+            .HasIndex(f => new { f.Mobile, f.SocietyId, f.CreatedAt })
+            .HasDatabaseName("IX_FailedLoginAttempt_Mobile_Society_CreatedAt");
+
+        // Create indexes for refresh token lookups
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(r => r.TokenHash)
+            .HasDatabaseName("IX_RefreshToken_TokenHash");
+
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(r => new { r.UserId, r.CreatedAt })
+            .HasDatabaseName("IX_RefreshToken_User_CreatedAt");
+
+        modelBuilder.Entity<RefreshToken>()
+            .Property(r => r.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Seed initial roles
+        modelBuilder.Entity<Role>().HasData(
+            new Role { RoleId = 1, Name = "SuperAdmin" },
+            new Role { RoleId = 2, Name = "SocietyAdmin" },
+            new Role { RoleId = 3, Name = "Resident" },
+            new Role { RoleId = 4, Name = "Security" }
+        );
+
+        // Configure Webhook entities
+        ConfigureWebhookEntities(modelBuilder);
+    }
+
+    private void ConfigureWebhookEntities(ModelBuilder modelBuilder)
+    {
+        // Configure WebhookEventLog entity
+        modelBuilder.Entity<WebhookEventLog>(entity =>
+        {
+            entity.HasKey(e => e.WebhookEventLogId);
+
+            // Configure string lengths
+            entity.Property(e => e.EventId).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.EventType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.GatewayName).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.PaymentIntentId).HasMaxLength(100);
+            entity.Property(e => e.GatewayTransactionId).HasMaxLength(200);
+            entity.Property(e => e.Status).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.Currency).HasMaxLength(10);
+            entity.Property(e => e.Signature).HasMaxLength(500);
+            entity.Property(e => e.SignatureAlgorithm).HasMaxLength(50);
+            entity.Property(e => e.ProcessingError).HasMaxLength(1000);
+            entity.Property(e => e.ProcessingNotes).HasMaxLength(500);
+            entity.Property(e => e.RawPayload).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.ProcessingResult).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.EventData).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.Headers).HasColumnType("nvarchar(max)");
+
+            // Configure decimal precision
+            entity.Property(e => e.Amount).HasPrecision(18, 2);
+
+            // Configure default values
+            entity.Property(e => e.ProcessingAttempts).HasDefaultValue(0);
+            entity.Property(e => e.RequiresRetry).HasDefaultValue(false);
+            entity.Property(e => e.SignatureVerified).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure indexes for efficient querying
+            entity.HasIndex(e => e.EventId)
+                  .IsUnique()
+                  .HasDatabaseName("IX_WebhookEventLog_EventId");
+
+            entity.HasIndex(e => new { e.GatewayName, e.Status })
+                  .HasDatabaseName("IX_WebhookEventLog_Gateway_Status");
+
+            entity.HasIndex(e => new { e.Status, e.RequiresRetry })
+                  .HasDatabaseName("IX_WebhookEventLog_Status_RequiresRetry");
+
+            entity.HasIndex(e => e.ReceivedAt)
+                  .HasDatabaseName("IX_WebhookEventLog_ReceivedAt");
+
+            entity.HasIndex(e => e.PaymentIntentId)
+                  .HasFilter("[PaymentIntentId] IS NOT NULL")
+                  .HasDatabaseName("IX_WebhookEventLog_PaymentIntentId");
+        });
+
+        // Configure WebhookProcessingLock entity
+        modelBuilder.Entity<WebhookProcessingLock>(entity =>
+        {
+            entity.HasKey(e => e.LockId);
+
+            // Configure string lengths
+            entity.Property(e => e.EventId).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.GatewayName).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.ProcessingInstanceId).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.LockStatus).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.ProcessingContext).HasMaxLength(500);
+
+            // Configure default values
+            entity.Property(e => e.LockStatus).HasDefaultValue("Active");
+            entity.Property(e => e.LockedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure unique constraint to prevent duplicate locks
+            entity.HasIndex(e => new { e.EventId, e.GatewayName })
+                  .IsUnique()
+                  .HasDatabaseName("IX_WebhookProcessingLock_EventId_Gateway");
+
+            // Configure index for cleanup
+            entity.HasIndex(e => e.ExpiresAt)
+                  .HasDatabaseName("IX_WebhookProcessingLock_ExpiresAt");
+        });
+
+        // Configure WebhookRetryQueue entity
+        modelBuilder.Entity<WebhookRetryQueue>(entity =>
+        {
+            entity.HasKey(e => e.RetryQueueId);
+
+            // Configure string lengths
+            entity.Property(e => e.EventId).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(30).IsRequired();
+            entity.Property(e => e.RetryReason).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.LastError).HasMaxLength(1000);
+            entity.Property(e => e.RetryContext).HasColumnType("nvarchar(max)");
+
+            // Configure default values
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure relationships
+            entity.HasOne(e => e.WebhookEventLog)
+                  .WithMany()
+                  .HasForeignKey(e => e.WebhookEventLogId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.Status, e.ScheduledAt })
+                  .HasDatabaseName("IX_WebhookRetryQueue_Status_ScheduledAt");
+
+            entity.HasIndex(e => e.EventId)
+                  .HasDatabaseName("IX_WebhookRetryQueue_EventId");
+        });
+
+        // Configure WebhookConfiguration entity
+        modelBuilder.Entity<WebhookConfiguration>(entity =>
+        {
+            entity.HasKey(e => e.ConfigurationId);
+
+            // Configure string lengths
+            entity.Property(e => e.GatewayName).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.SignatureHeader).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.SignatureAlgorithm).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.WebhookSecret).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.SupportedEvents).HasColumnType("nvarchar(max)").IsRequired();
+            entity.Property(e => e.AdditionalSettings).HasColumnType("nvarchar(max)");
+
+            // Configure default values
+            entity.Property(e => e.IsEnabled).HasDefaultValue(true);
+            entity.Property(e => e.MaxRetryAttempts).HasDefaultValue(3);
+            entity.Property(e => e.RetryDelayMinutes).HasDefaultValue(5);
+            entity.Property(e => e.RequireSignatureVerification).HasDefaultValue(true);
+            entity.Property(e => e.EnableIdempotencyCheck).HasDefaultValue(true);
+            entity.Property(e => e.IdempotencyWindowHours).HasDefaultValue(24);
+            entity.Property(e => e.EnableRetries).HasDefaultValue(true);
+            entity.Property(e => e.LogRawPayloads).HasDefaultValue(true);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure unique constraint - one config per society per gateway
+            entity.HasIndex(e => new { e.SocietyId, e.GatewayName })
+                  .IsUnique()
+                  .HasDatabaseName("IX_WebhookConfiguration_Society_Gateway");
+
+            // Configure relationships
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.CreatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UpdatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Configure WebhookStatistics entity
+        modelBuilder.Entity<WebhookStatistics>(entity =>
+        {
+            entity.HasKey(e => e.StatisticsId);
+
+            // Configure string lengths
+            entity.Property(e => e.GatewayName).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.EventTypeBreakdown).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.StatusBreakdown).HasColumnType("nvarchar(max)");
+
+            // Configure decimal precision
+            entity.Property(e => e.SuccessRate).HasPrecision(5, 2);
+            entity.Property(e => e.AverageProcessingTimeMs).HasPrecision(10, 2);
+
+            // Configure default values
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            // Configure unique constraint - one statistics record per society per gateway per date
+            entity.HasIndex(e => new { e.SocietyId, e.GatewayName, e.StatisticsDate })
+                  .IsUnique()
+                  .HasDatabaseName("IX_WebhookStatistics_Society_Gateway_Date");
+
+            // Configure relationships
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure Unit Ledger entities
+        ConfigureLedgerEntities(modelBuilder);
+    }
+
+    private void ConfigureLedgerEntities(ModelBuilder modelBuilder)
+    {
+        // Configure UnitLedger entity
+        modelBuilder.Entity<UnitLedger>(entity =>
+        {
+            entity.HasKey(e => e.LedgerId);
+
+            // Configure string lengths
+            entity.Property(e => e.TransactionType).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.EntryType).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.Mode).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.ReferenceNumber).HasMaxLength(100);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.CreatedByName).HasMaxLength(100);
+            entity.Property(e => e.ReversalReason).HasMaxLength(200);
+
+            // Configure decimal precision
+            entity.Property(e => e.Amount).HasPrecision(12, 2);
+            entity.Property(e => e.RunningBalance).HasPrecision(12, 2);
+
+            // Configure default values
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+            entity.Property(e => e.IsReversed).HasDefaultValue(false);
+
+            // Configure relationships
+            entity.HasOne(e => e.Unit)
+                  .WithMany()
+                  .HasForeignKey(e => e.UnitId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Bill)
+                  .WithMany()
+                  .HasForeignKey(e => e.BillId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Payment)
+                  .WithMany()
+                  .HasForeignKey(e => e.PaymentId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.LateFeeHistory)
+                  .WithMany()
+                  .HasForeignKey(e => e.LateFeeHistoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ExpenseCategory)
+                  .WithMany(ec => ec.LedgerEntries)
+                  .HasForeignKey(e => e.ExpenseCategoryId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.CreatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UpdatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ReversalEntry)
+                  .WithMany()
+                  .HasForeignKey(e => e.ReversalLedgerId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.UnitId, e.TransactionDate })
+                  .HasDatabaseName("IX_UnitLedger_Unit_TransactionDate");
+
+            entity.HasIndex(e => new { e.SocietyId, e.TransactionDate })
+                  .HasDatabaseName("IX_UnitLedger_Society_TransactionDate");
+
+            entity.HasIndex(e => e.BillId)
+                  .HasDatabaseName("IX_UnitLedger_BillId");
+
+            entity.HasIndex(e => e.PaymentId)
+                  .HasDatabaseName("IX_UnitLedger_PaymentId");
+
+            entity.HasIndex(e => new { e.TransactionType, e.EntryType })
+                  .HasDatabaseName("IX_UnitLedger_TransactionType_EntryType");
+
+            entity.HasIndex(e => e.IsReversed)
+                  .HasDatabaseName("IX_UnitLedger_IsReversed");
+        });
+
+        // Configure UnitLedgerAdjustment entity
+        modelBuilder.Entity<UnitLedgerAdjustment>(entity =>
+        {
+            entity.HasKey(e => e.AdjustmentId);
+
+            // Configure string lengths
+            entity.Property(e => e.AdjustmentType).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Reason).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(1000);
+            entity.Property(e => e.ApprovalRequired).HasMaxLength(100);
+            entity.Property(e => e.ApprovedBy).HasMaxLength(100);
+            entity.Property(e => e.Status).HasMaxLength(50).HasDefaultValue("Pending");
+
+            // Configure decimal precision
+            entity.Property(e => e.Amount).HasPrecision(12, 2);
+
+            // Configure default values
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Unit)
+                  .WithMany()
+                  .HasForeignKey(e => e.UnitId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.CreatedBy)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UpdatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.UnitId, e.Status })
+                  .HasDatabaseName("IX_UnitLedgerAdjustment_Unit_Status");
+
+            entity.HasIndex(e => new { e.SocietyId, e.Status })
+                  .HasDatabaseName("IX_UnitLedgerAdjustment_Society_Status");
+
+            entity.HasIndex(e => e.CreatedAt)
+                  .HasDatabaseName("IX_UnitLedgerAdjustment_CreatedAt");
+        });
+
+        // Configure UnitLedgerBalance entity
+        modelBuilder.Entity<UnitLedgerBalance>(entity =>
+        {
+            entity.HasKey(e => e.BalanceId);
+
+            // Configure decimal precision
+            entity.Property(e => e.CurrentBalance).HasPrecision(12, 2);
+            entity.Property(e => e.TotalDebits).HasPrecision(12, 2);
+            entity.Property(e => e.TotalCredits).HasPrecision(12, 2);
+
+            // Configure default values
+            entity.Property(e => e.LastCalculatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Unit)
+                  .WithMany()
+                  .HasForeignKey(e => e.UnitId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.LastLedgerEntry)
+                  .WithMany()
+                  .HasForeignKey(e => e.LastLedgerId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            // Configure unique constraint
+            entity.HasIndex(e => e.UnitId)
+                  .IsUnique()
+                  .HasDatabaseName("IX_UnitLedgerBalance_UnitId_Unique");
+
+            // Configure indexes
+            entity.HasIndex(e => e.SocietyId)
+                  .HasDatabaseName("IX_UnitLedgerBalance_SocietyId");
+
+            entity.HasIndex(e => e.LastCalculatedAt)
+                  .HasDatabaseName("IX_UnitLedgerBalance_LastCalculatedAt");
+        });
+
+        // Configure UnitLedgerRecalculation entity
+        modelBuilder.Entity<UnitLedgerRecalculation>(entity =>
+        {
+            entity.HasKey(e => e.RecalculationId);
+
+            // Configure string lengths
+            entity.Property(e => e.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.TriggerType).HasMaxLength(50).IsRequired();
+
+            // Configure decimal precision
+            entity.Property(e => e.PreviousBalance).HasPrecision(12, 2);
+            entity.Property(e => e.NewBalance).HasPrecision(12, 2);
+            entity.Property(e => e.Variance).HasPrecision(12, 2);
+
+            // Configure default values
+            entity.Property(e => e.RecalculatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Unit)
+                  .WithMany()
+                  .HasForeignKey(e => e.UnitId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.RecalculatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.RecalculatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.UnitId, e.RecalculatedAt })
+                  .HasDatabaseName("IX_UnitLedgerRecalculation_Unit_RecalculatedAt");
+
+            entity.HasIndex(e => e.TriggerType)
+                  .HasDatabaseName("IX_UnitLedgerRecalculation_TriggerType");
+        });
+
+        // Configure ExpenseCategory entity
+        modelBuilder.Entity<ExpenseCategory>(entity =>
+        {
+            entity.HasKey(e => e.CategoryId);
+
+            // Configure string lengths
+            entity.Property(e => e.Name).HasMaxLength(100).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.Property(e => e.CategoryCode).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.CategoryType).HasMaxLength(50);
+            entity.Property(e => e.AccountingCode).HasMaxLength(20);
+            entity.Property(e => e.ApprovalWorkflow).HasMaxLength(500);
+            entity.Property(e => e.UsageGuidelines).HasMaxLength(1000);
+
+            // Configure decimal precision
+            entity.Property(e => e.DefaultAmount).HasPrecision(10, 2);
+            entity.Property(e => e.MinAmount).HasPrecision(10, 2);
+            entity.Property(e => e.MaxAmount).HasPrecision(10, 2);
+
+            // Configure default values
+            entity.Property(e => e.IsActive).HasDefaultValue(true);
+            entity.Property(e => e.IsSystemDefined).HasDefaultValue(false);
+            entity.Property(e => e.RequiresApproval).HasDefaultValue(false);
+            entity.Property(e => e.DisplayOrder).HasDefaultValue(0);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.CreatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UpdatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure unique constraints
+            entity.HasIndex(e => new { e.SocietyId, e.CategoryCode })
+                  .IsUnique()
+                  .HasDatabaseName("IX_ExpenseCategory_Society_CategoryCode");
+
+            entity.HasIndex(e => new { e.SocietyId, e.Name })
+                  .IsUnique()
+                  .HasDatabaseName("IX_ExpenseCategory_Society_Name");
+
+            // Configure indexes for efficient querying
+            entity.HasIndex(e => new { e.SocietyId, e.IsActive })
+                  .HasDatabaseName("IX_ExpenseCategory_Society_IsActive");
+
+            entity.HasIndex(e => new { e.SocietyId, e.CategoryType })
+                  .HasDatabaseName("IX_ExpenseCategory_Society_CategoryType");
+
+            entity.HasIndex(e => new { e.SocietyId, e.DisplayOrder })
+                  .HasDatabaseName("IX_ExpenseCategory_Society_DisplayOrder");
+
+            entity.HasIndex(e => e.IsSystemDefined)
+                  .HasDatabaseName("IX_ExpenseCategory_IsSystemDefined");
+        });
+
+        // Configure Expense Management entities
+        ConfigureExpenseEntities(modelBuilder);
+    }
+
+    private void ConfigureExpenseEntities(ModelBuilder modelBuilder)
+    {
+        // Configure Expense entity
+        modelBuilder.Entity<Expense>(entity =>
+        {
+            entity.HasKey(e => e.ExpenseId);
+
+            // Configure string lengths
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(1000).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.PaymentMethod).HasMaxLength(50);
+            entity.Property(e => e.ReferenceNumber).HasMaxLength(100);
+            entity.Property(e => e.PaymentStatus).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.InvoiceNumber).HasMaxLength(500);
+            entity.Property(e => e.InvoiceFileUrl).HasMaxLength(1000);
+            entity.Property(e => e.InvoiceFileName).HasMaxLength(100);
+            entity.Property(e => e.InvoiceFileType).HasMaxLength(20);
+            entity.Property(e => e.ReceiptFileUrl).HasMaxLength(1000);
+            entity.Property(e => e.ReceiptFileName).HasMaxLength(100);
+            entity.Property(e => e.VendorName).HasMaxLength(200);
+            entity.Property(e => e.VendorPhone).HasMaxLength(15);
+            entity.Property(e => e.VendorEmail).HasMaxLength(100);
+            entity.Property(e => e.TaxType).HasMaxLength(50);
+            entity.Property(e => e.TaxNumber).HasMaxLength(50);
+            entity.Property(e => e.ApprovalNotes).HasMaxLength(500);
+            entity.Property(e => e.RejectionReason).HasMaxLength(500);
+            entity.Property(e => e.Department).HasMaxLength(100);
+            entity.Property(e => e.BudgetCode).HasMaxLength(100);
+            entity.Property(e => e.RecurrencePattern).HasMaxLength(20);
+            entity.Property(e => e.Priority).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.Property(e => e.Tags).HasMaxLength(500);
+
+            // Configure decimal precision
+            entity.Property(e => e.Amount).HasPrecision(12, 2).IsRequired();
+            entity.Property(e => e.PaidAmount).HasPrecision(12, 2);
+            entity.Property(e => e.TaxRate).HasPrecision(5, 2);
+            entity.Property(e => e.TaxAmount).HasPrecision(10, 2);
+
+            // Configure default values
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.PaymentStatus).HasDefaultValue("Unpaid");
+            entity.Property(e => e.PaidAmount).HasDefaultValue(0);
+            entity.Property(e => e.RequiresApproval).HasDefaultValue(true);
+            entity.Property(e => e.IsRecurring).HasDefaultValue(false);
+            entity.Property(e => e.Priority).HasDefaultValue("Medium");
+            entity.Property(e => e.IsUrgent).HasDefaultValue(false);
+            entity.Property(e => e.IsLedgerPosted).HasDefaultValue(false);
+            entity.Property(e => e.IsDeleted).HasDefaultValue(false);
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Society)
+                  .WithMany()
+                  .HasForeignKey(e => e.SocietyId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ExpenseCategory)
+                  .WithMany()
+                  .HasForeignKey(e => e.ExpenseCategoryId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.Vendor)
+                  .WithMany()
+                  .HasForeignKey(e => e.VendorId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.CreatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UpdatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.ApprovedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.ApprovedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.DeletedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.DeletedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.LedgerEntry)
+                  .WithMany()
+                  .HasForeignKey(e => e.LedgerEntryId)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.SocietyId, e.ExpenseDate })
+                  .HasDatabaseName("IX_Expense_Society_ExpenseDate");
+
+            entity.HasIndex(e => new { e.SocietyId, e.Status })
+                  .HasDatabaseName("IX_Expense_Society_Status");
+
+            entity.HasIndex(e => new { e.SocietyId, e.PaymentStatus })
+                  .HasDatabaseName("IX_Expense_Society_PaymentStatus");
+
+            entity.HasIndex(e => e.ExpenseCategoryId)
+                  .HasDatabaseName("IX_Expense_ExpenseCategoryId");
+
+            entity.HasIndex(e => e.VendorId)
+                  .HasDatabaseName("IX_Expense_VendorId");
+
+            entity.HasIndex(e => new { e.Priority, e.IsUrgent })
+                  .HasDatabaseName("IX_Expense_Priority_IsUrgent");
+
+            entity.HasIndex(e => e.DueDate)
+                  .HasFilter("[DueDate] IS NOT NULL")
+                  .HasDatabaseName("IX_Expense_DueDate");
+
+            entity.HasIndex(e => e.IsDeleted)
+                  .HasDatabaseName("IX_Expense_IsDeleted");
+
+            entity.HasIndex(e => new { e.IsRecurring, e.NextRecurrenceDate })
+                  .HasFilter("[IsRecurring] = 1")
+                  .HasDatabaseName("IX_Expense_Recurring_NextDate");
+        });
+
+        // Configure ExpenseApproval entity
+        modelBuilder.Entity<ExpenseApproval>(entity =>
+        {
+            entity.HasKey(e => e.ExpenseApprovalId);
+
+            // Configure string lengths
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.ApprovalRole).HasMaxLength(100);
+
+            // Configure default values
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Expense)
+                  .WithMany(exp => exp.ExpenseApprovals)
+                  .HasForeignKey(e => e.ExpenseId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.Approver)
+                  .WithMany()
+                  .HasForeignKey(e => e.ApproverId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            // Configure indexes
+            entity.HasIndex(e => new { e.ExpenseId, e.ApprovalLevel })
+                  .HasDatabaseName("IX_ExpenseApproval_Expense_Level");
+
+            entity.HasIndex(e => new { e.ApproverId, e.Status })
+                  .HasDatabaseName("IX_ExpenseApproval_Approver_Status");
+        });
+
+        // Configure ExpenseAttachment entity
+        modelBuilder.Entity<ExpenseAttachment>(entity =>
+        {
+            entity.HasKey(e => e.ExpenseAttachmentId);
+
+            // Configure string lengths
+            entity.Property(e => e.FileName).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.FileUrl).HasMaxLength(1000).IsRequired();
+            entity.Property(e => e.FileType).HasMaxLength(20);
+            entity.Property(e => e.AttachmentType).HasMaxLength(100);
+            entity.Property(e => e.Description).HasMaxLength(500);
+
+            // Configure default values
+            entity.Property(e => e.UploadedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Expense)
+                  .WithMany(exp => exp.ExpenseAttachments)
+                  .HasForeignKey(e => e.ExpenseId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.UploadedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UploadedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure indexes
+            entity.HasIndex(e => e.ExpenseId)
+                  .HasDatabaseName("IX_ExpenseAttachment_ExpenseId");
+
+            entity.HasIndex(e => e.AttachmentType)
+                  .HasDatabaseName("IX_ExpenseAttachment_AttachmentType");
+        });
+
+        // Configure ExpensePayment entity
+        modelBuilder.Entity<ExpensePayment>(entity =>
+        {
+            entity.HasKey(e => e.ExpensePaymentId);
+
+            // Configure string lengths
+            entity.Property(e => e.PaymentMethod).HasMaxLength(50).IsRequired();
+            entity.Property(e => e.ReferenceNumber).HasMaxLength(100);
+            entity.Property(e => e.Notes).HasMaxLength(500);
+            entity.Property(e => e.ReceiptFileUrl).HasMaxLength(1000);
+            entity.Property(e => e.ReceiptFileName).HasMaxLength(100);
+            entity.Property(e => e.BankName).HasMaxLength(100);
+            entity.Property(e => e.AccountNumber).HasMaxLength(50);
+            entity.Property(e => e.TransactionId).HasMaxLength(20);
+            entity.Property(e => e.ChequeNumber).HasMaxLength(20);
+            entity.Property(e => e.ChequeBankName).HasMaxLength(100);
+            entity.Property(e => e.Status).HasMaxLength(20).IsRequired();
+
+            // Configure decimal precision
+            entity.Property(e => e.Amount).HasPrecision(12, 2).IsRequired();
+
+            // Configure default values
+            entity.Property(e => e.Status).HasDefaultValue("Pending");
+            entity.Property(e => e.CreatedAt).HasDefaultValueSql("SYSUTCDATETIME()");
+
+            // Configure relationships
+            entity.HasOne(e => e.Expense)
+                  .WithMany(exp => exp.ExpensePayments)
+                  .HasForeignKey(e => e.ExpenseId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(e => e.CreatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.CreatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(e => e.UpdatedByUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.UpdatedBy)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            // Configure indexes
+            entity.HasIndex(e => e.ExpenseId)
+                  .HasDatabaseName("IX_ExpensePayment_ExpenseId");
+
+            entity.HasIndex(e => new { e.PaymentDate, e.Status })
+                  .HasDatabaseName("IX_ExpensePayment_PaymentDate_Status");
+
+            entity.HasIndex(e => e.ReferenceNumber)
+                  .HasFilter("[ReferenceNumber] IS NOT NULL")
+                  .HasDatabaseName("IX_ExpensePayment_ReferenceNumber");
+        });
+    }
+}

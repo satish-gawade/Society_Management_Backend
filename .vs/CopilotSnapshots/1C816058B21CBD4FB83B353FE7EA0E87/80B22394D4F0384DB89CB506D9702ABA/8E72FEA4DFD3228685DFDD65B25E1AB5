@@ -1,0 +1,23 @@
+﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace Society_Management.Models.Entities;
+
+[Table("Vendor")]
+public class Vendor
+{
+    [Key]
+    public Guid VendorId { get; set; }
+    
+    public Guid? SocietyId { get; set; }
+    
+    [MaxLength(150)]
+    public string? Name { get; set; }
+    
+    [MaxLength(100)]
+    public string? Category { get; set; }
+
+    // Navigation properties
+    [ForeignKey("SocietyId")]
+    public virtual Society? Society { get; set; }
+}

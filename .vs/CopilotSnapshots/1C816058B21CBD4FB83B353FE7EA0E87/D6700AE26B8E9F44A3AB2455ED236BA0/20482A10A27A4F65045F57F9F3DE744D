@@ -1,0 +1,75 @@
+﻿using System.ComponentModel.DataAnnotations;
+
+namespace Society_Management.Models.DTOs.Auth;
+
+public class LoginRequestDto
+{
+    public string Mobile { get; set; } = string.Empty;
+    public Guid? SocietyId { get; set; }
+    public string? Otp { get; set; }
+}
+
+public class RequestOtpDto
+{
+    [Required(ErrorMessage = "Mobile number or email is required")]
+    public string? Mobile { get; set; }
+
+    [EmailAddress(ErrorMessage = "Invalid email format")]
+    public string? Email { get; set; }
+
+    public Guid? SocietyId { get; set; }
+
+    [Required(ErrorMessage = "Purpose is required")]
+    public string Purpose { get; set; } = "LOGIN"; // LOGIN, REGISTRATION, FORGOT_PASSWORD
+}
+
+public class SendOtpRequestDto
+{
+    [Required(ErrorMessage = "Mobile number is required")]
+    [Phone(ErrorMessage = "Invalid mobile number format")]
+    public string Mobile { get; set; } = string.Empty;
+
+    public Guid? SocietyId { get; set; }
+}
+
+public class VerifyOtpRequestDto
+{
+    [Required(ErrorMessage = "Mobile number is required")]
+    public string Mobile { get; set; } = string.Empty;
+
+    public Guid? SocietyId { get; set; }
+
+    [Required(ErrorMessage = "OTP is required")]
+    [StringLength(6, MinimumLength = 6, ErrorMessage = "OTP must be 6 digits")]
+    public string Otp { get; set; } = string.Empty;
+}
+
+public class OtpResponseDto
+{
+    public bool Success { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public int? RemainingAttempts { get; set; }
+    public DateTime? CooldownUntil { get; set; }
+    public string? RequestId { get; set; }
+}
+
+public class AuthResponseDto
+{
+    public bool Success { get; set; }
+    public string? Token { get; set; }
+    public string? RefreshToken { get; set; }
+    public UserInfoDto? User { get; set; }
+    public string? Message { get; set; }
+    public int? RemainingAttempts { get; set; }
+}
+
+public class UserInfoDto
+{
+    public Guid UserId { get; set; }
+    public string? FullName { get; set; }
+    public string? Mobile { get; set; }
+    public string? Email { get; set; }
+    public Guid? SocietyId { get; set; }
+    public string? SocietyName { get; set; }
+    public List<string> Roles { get; set; } = new List<string>();
+}

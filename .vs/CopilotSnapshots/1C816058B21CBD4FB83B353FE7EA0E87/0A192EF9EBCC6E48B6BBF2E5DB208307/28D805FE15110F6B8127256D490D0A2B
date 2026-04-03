@@ -1,0 +1,41 @@
+﻿namespace Society_Management.Models.Configuration;
+
+public class JwtSettings
+{
+    public string SecretKey { get; set; } = string.Empty;
+    public string Issuer { get; set; } = string.Empty;
+    public string Audience { get; set; } = string.Empty;
+    public int ExpiryMinutes { get; set; } = 60;
+    public int RefreshTokenExpiryDays { get; set; } = 7;
+}
+
+public class OtpSettings
+{
+    public int ExpiryMinutes { get; set; } = 5;
+    public int MaxAttempts { get; set; } = 5;
+    public int CooldownMinutes { get; set; } = 30;
+}
+
+public class SmsSettings
+{
+    public string ApiKey { get; set; } = string.Empty;
+    public string SenderId { get; set; } = string.Empty;
+    public string TemplateId { get; set; } = string.Empty;
+}
+
+public class EmailSettings
+{
+    public string SmtpHost { get; set; } = string.Empty;
+    public int SmtpPort { get; set; } = 587;
+    public string FromEmail { get; set; } = string.Empty;
+    public string FromName { get; set; } = string.Empty;
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+}
+
+public class FileStorageSettings
+{
+    public string BasePath { get; set; } = "wwwroot/uploads";
+    public int MaxFileSizeMB { get; set; } = 10;
+    public List<string> AllowedExtensions { get; set; } = new List<string>();
+}

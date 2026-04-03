@@ -1,0 +1,173 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Society_Management.Models.Entities;
+
+namespace Society_Management.Data;
+
+public class SocietyManagementDbContext : DbContext
+{
+    public SocietyManagementDbContext(DbContextOptions<SocietyManagementDbContext> options) : base(options)
+    {
+    }
+
+    // DbSets for all entities
+    public DbSet<Society> Societies { get; set; }
+    public DbSet<Building> Buildings { get; set; }
+    public DbSet<Wing> Wings { get; set; }
+    public DbSet<User> Users { get; set; }
+    public DbSet<Role> Roles { get; set; }
+    public DbSet<UserRole> UserRoles { get; set; }
+    public DbSet<Unit> Units { get; set; }
+    public DbSet<OtpRequest> OtpRequests { get; set; }
+    public DbSet<MaintenanceSetting> MaintenanceSettings { get; set; }
+    public DbSet<Bill> Bills { get; set; }
+    public DbSet<Payment> Payments { get; set; }
+    public DbSet<Ledger> Ledgers { get; set; }
+    public DbSet<Complaint> Complaints { get; set; }
+    public DbSet<Visitor> Visitors { get; set; }
+    public DbSet<Amenity> Amenities { get; set; }
+    public DbSet<AmenityBooking> AmenityBookings { get; set; }
+    public DbSet<Vendor> Vendors { get; set; }
+    public DbSet<ParkingSlot> ParkingSlots { get; set; }
+    public DbSet<HouseHelp> HouseHelps { get; set; }
+    public DbSet<SosEvent> SosEvents { get; set; }
+    public DbSet<LoginHistory> LoginHistories { get; set; }
+    public DbSet<FailedLoginAttempt> FailedLoginAttempts { get; set; }
+    public DbSet<RefreshToken> RefreshTokens { get; set; }
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        // Configure unique constraint for User (SocietyId, Mobile)
+        modelBuilder.Entity<User>()
+            .HasIndex(u => new { u.SocietyId, u.Mobile })
+            .IsUnique()
+            .HasFilter("[SocietyId] IS NOT NULL AND [Mobile] IS NOT NULL");
+
+        // Configure unique constraint for Username
+        modelBuilder.Entity<User>()
+            .HasIndex(u => u.Username)
+            .IsUnique()
+            .HasFilter("[Username] IS NOT NULL");
+
+        // Configure Role unique constraint per society scope
+        modelBuilder.Entity<Role>()
+            .HasIndex(r => new { r.Name, r.SocietyId })
+            .IsUnique();
+
+        // Configure decimal precision for monetary fields
+        modelBuilder.Entity<MaintenanceSetting>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+            entity.Property(e => e.LateFee).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Bill>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Payment>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Ledger>(entity =>
+        {
+            entity.Property(e => e.Amount).HasPrecision(10, 2);
+        });
+
+        modelBuilder.Entity<Amenity>(entity =>
+        {
+            entity.Property(e => e.Fee).HasPrecision(10, 2);
+        });
+
+        // Configure default values
+        modelBuilder.Entity<Society>()
+            .Property(s => s.SocietyId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Building>()
+            .Property(b => b.BuildingId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Wing>()
+            .Property(w => w.WingId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.UserId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<UserRole>()
+            .Property(ur => ur.UserRoleId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        modelBuilder.Entity<Unit>()
+            .Property(u => u.UnitId)
+            .HasDefaultValueSql("NEWSEQUENTIALID()");
+
+        // Configure DateTime default values
+        modelBuilder.Entity<Society>()
+            .Property(s => s.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<User>()
+            .Property(u => u.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<OtpRequest>()
+            .Property(o => o.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Payment>()
+            .Property(p => p.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Ledger>()
+            .Property(l => l.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<Complaint>()
+            .Property(c => c.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<SosEvent>()
+            .Property(s => s.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<LoginHistory>()
+            .Property(l => l.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        modelBuilder.Entity<FailedLoginAttempt>()
+            .Property(f => f.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Create index for efficient lookups on failed login attempts
+        modelBuilder.Entity<FailedLoginAttempt>()
+            .HasIndex(f => new { f.Mobile, f.SocietyId, f.CreatedAt })
+            .HasDatabaseName("IX_FailedLoginAttempt_Mobile_Society_CreatedAt");
+
+        // Create indexes for refresh token lookups
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(r => r.TokenHash)
+            .HasDatabaseName("IX_RefreshToken_TokenHash");
+
+        modelBuilder.Entity<RefreshToken>()
+            .HasIndex(r => new { r.UserId, r.CreatedAt })
+            .HasDatabaseName("IX_RefreshToken_User_CreatedAt");
+
+        modelBuilder.Entity<RefreshToken>()
+            .Property(r => r.CreatedAt)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+
+        // Seed initial roles
+        modelBuilder.Entity<Role>().HasData(
+            new Role { RoleId = 1, Name = "SuperAdmin" },
+            new Role { RoleId = 2, Name = "SocietyAdmin" },
+            new Role { RoleId = 3, Name = "Resident" },
+            new Role { RoleId = 4, Name = "Security" }
+        );
+    }
+}
